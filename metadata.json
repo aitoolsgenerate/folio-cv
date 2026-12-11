@@ -1,0 +1,6 @@
+{
+  "name": "FolioCV",
+  "description": "AI-powered CV and resume studio with live A4 templates, bullet enhancement, job tailoring, and cover letter drafting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
