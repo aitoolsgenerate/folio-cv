@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  Download,
   FileDown,
   FileText,
   Loader2,
-  Upload,
   X,
   ZoomIn,
   ZoomOut,
@@ -23,11 +21,7 @@ import {
   SAMPLE_CV,
   TEMPLATE_OPTIONS,
 } from "./data/sampleCV";
-import {
-  buildSafeFilename,
-  downloadCVAsJson,
-  parseAndValidateImportedCV,
-} from "./lib/cvJson";
+import { buildSafeFilename } from "./lib/cvJson";
 import {
   downloadCoverLetterAsWord,
   downloadCVAsWord,
@@ -118,7 +112,6 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
   const [isExportingWord, setIsExportingWord] = useState(false);
-  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     try {
@@ -188,17 +181,6 @@ export default function App() {
     setTimeout(() => triggerPrintWithTitle(), 60);
   };
 
-  const handleExportJSON = () => {
-    try {
-      const filename = downloadCVAsJson(cv, prefs);
-      showNotice(`Downloaded ${filename}`);
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : "Failed to export CV as JSON."
-      );
-    }
-  };
-
   const handleExportWord = async () => {
     setIsExportingWord(true);
     try {
@@ -224,38 +206,6 @@ export default function App() {
     }
   };
 
-  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const result = parseAndValidateImportedCV(String(reader.result ?? ""));
-        setCv(result.cv);
-        if (result.template || result.accent || result.direction) {
-          setPrefs((prev) => ({
-            template: result.template ?? prev.template,
-            accent: result.accent ?? prev.accent,
-            direction: result.direction ?? prev.direction,
-          }));
-        }
-        setActiveTab("editor");
-        showNotice(`Imported ${file.name} into the CV editor.`);
-      } catch (err) {
-        setErrorBanner(
-          err instanceof Error
-            ? err.message
-            : "Could not parse the uploaded JSON file."
-        );
-      }
-    };
-    reader.onerror = () => {
-      setErrorBanner("Failed to read the selected JSON file.");
-    };
-    reader.readAsText(file, "UTF-8");
-    e.target.value = "";
-  };
-
   const navTabs: Array<{ id: StudioTab; label: string }> = [
     { id: "editor", label: "Resume Editor" },
     { id: "tailor", label: "Job Tailor" },
@@ -264,7 +214,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-slate-900">
+    <div className="print-shell min-h-screen flex flex-col bg-[#F4F5F7] text-slate-900">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element wordmark */}
@@ -386,7 +336,7 @@ export default function App() {
       )}
 
       {/* Main Split-Screen Studio */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(460px,46%)_1fr] min-h-0">
+      <div className="print-grid flex-1 grid grid-cols-1 lg:grid-cols-[minmax(460px,46%)_1fr] min-h-0">
         {/* Left Pane: Editing & AI Tools */}
         <section
           className={`no-print bg-white border-r border-slate-200 lg:h-[calc(100vh-4rem)] lg:overflow-y-auto studio-scroll px-6 lg:px-8 py-6 ${
@@ -579,7 +529,7 @@ export default function App() {
                   type="button"
                   onClick={handleExportWord}
                   disabled={isExportingWord}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
                 >
                   {isExportingWord ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -588,29 +538,6 @@ export default function App() {
                   )}
                   Download Word
                 </button>
-                <button
-                  type="button"
-                  onClick={handleExportJSON}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download JSON
-                </button>
-                <input
-                  ref={importInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  onChange={handleImportJSON}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => importInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Import JSON
-                </button>
               </div>
             </div>
           </div>
@@ -618,11 +545,13 @@ export default function App() {
           {/* Live A4 Canvas Viewport */}
           <div className="print-only-container flex-1 overflow-auto studio-scroll p-6 lg:p-10 flex justify-center items-start">
             <div
-              className="cv-zoom-wrapper origin-top transition-transform duration-150 ease-out"
-              style={{
-                transform: `scale(${zoom})`,
-                marginBottom: `-${Math.round((1 - zoom) * 1123)}px`,
-              }}
+              className="cv-zoom-wrapper transition-transform duration-150 ease-out"
+              style={
+                {
+                  "--cv-zoom": zoom,
+                  "--cv-zoom-offset": `-${Math.round((1 - zoom) * 1123)}px`,
+                } as React.CSSProperties
+              }
             >
               {previewMode === "letter" && coverLetter.trim() ? (
                 <div

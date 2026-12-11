@@ -51,6 +51,15 @@
   background: rgba(15, 23, 42, 0.25);
 }
 
+/* Apply preview zoom ONLY on screen so print never scales down or shifts */
+@media screen {
+  .cv-zoom-wrapper {
+    transform: scale(var(--cv-zoom, 1));
+    transform-origin: top center;
+    margin-bottom: var(--cv-zoom-offset, 0px);
+  }
+}
+
 /* Print / Export PDF Styling */
 @page {
   size: A4 portrait;
@@ -60,15 +69,25 @@
 @media print {
   html,
   body,
-  #root {
+  #root,
+  .print-shell,
+  .print-grid {
+    display: block !important;
+    position: static !important;
+    visibility: visible !important;
+    opacity: 1 !important;
     background: #ffffff !important;
+    color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     overflow: visible !important;
-    display: block !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
   }
 
   .no-print {
@@ -76,51 +95,70 @@
   }
 
   /* Ensure preview section prints even when mobile view is in editor mode */
-  .print-section {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
+  .print-section,
   .print-only-container {
     display: block !important;
     position: static !important;
+    visibility: visible !important;
+    opacity: 1 !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    max-height: none !important;
     overflow: visible !important;
     background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   .cv-zoom-wrapper {
+    display: block !important;
+    position: static !important;
+    visibility: visible !important;
+    opacity: 1 !important;
     transform: none !important;
+    transition: none !important;
     margin: 0 !important;
+    padding: 0 !important;
     width: 100% !important;
+    height: auto !important;
   }
 
   .cv-sheet-page {
+    visibility: visible !important;
+    opacity: 1 !important;
     width: 100% !important;
     min-height: 0 !important;
     height: auto !important;
+    overflow: visible !important;
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border-radius: 0 !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    color-adjust: exact !important;
   }
 
-  .cv-sheet-page.cv-sheet-sidebar,
+  .cv-sheet-page * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  .cv-sheet-page.cv-sheet-sidebar {
+    display: grid !important;
+    grid-template-columns: 60mm 1fr !important;
+    padding: 0 !important;
+  }
+
   .cv-sheet-page.cv-sheet-creative {
+    display: flex !important;
+    flex-direction: column !important;
     padding: 0 !important;
   }
 

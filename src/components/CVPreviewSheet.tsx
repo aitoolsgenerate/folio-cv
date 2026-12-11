@@ -1195,7 +1195,7 @@ export function CVPreviewSheet({
         className="cv-sheet-page cv-sheet-creative urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 flex flex-col overflow-hidden"
       >
         <header
-          className="px-[18mm] py-[13mm] text-white flex items-center justify-between gap-6"
+          className="px-[18mm] py-[13mm] print:px-[8mm] print:py-[8mm] print:rounded-lg text-white flex items-center justify-between gap-6"
           style={{ backgroundColor: palette.hex }}
         >
           <div className="min-w-0">
@@ -1228,7 +1228,7 @@ export function CVPreviewSheet({
           )}
         </header>
 
-        <div className="px-[18mm] py-[12mm] print:py-5 print:px-0 flex flex-col gap-5">
+        <div className="px-[18mm] py-[12mm] print:py-5 print:px-[1mm] flex flex-col gap-5">
           {summary.trim() && (
             <section>
               <p className="text-[13px] leading-[1.65] text-slate-700 font-medium">
