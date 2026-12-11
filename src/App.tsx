@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
-  CheckCircle2,
   FileDown,
-  FileText,
-  Loader2,
   X,
   ZoomIn,
   ZoomOut,
@@ -22,10 +19,6 @@ import {
   TEMPLATE_OPTIONS,
 } from "./data/sampleCV";
 import { buildSafeFilename } from "./lib/cvJson";
-import {
-  downloadCoverLetterAsWord,
-  downloadCVAsWord,
-} from "./lib/cvWord";
 import { CVPreviewSheet } from "./components/CVPreviewSheet";
 import { EditorPanel } from "./components/EditorPanel";
 import { JobTailorPanel } from "./components/JobTailorPanel";
@@ -110,8 +103,6 @@ export default function App() {
   const [previewMode, setPreviewMode] = useState<"cv" | "letter">("cv");
 
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
-  const [isExportingWord, setIsExportingWord] = useState(false);
 
   useEffect(() => {
     try {
@@ -136,14 +127,6 @@ export default function App() {
       setPreviewMode("cv");
     }
   }, [activeTab, coverLetter]);
-
-  const showNotice = (msg: string) => {
-    setErrorBanner(null);
-    setNoticeBanner(msg);
-    setTimeout(() => {
-      setNoticeBanner((prev) => (prev === msg ? null : prev));
-    }, 4000);
-  };
 
   const triggerPrintWithTitle = () => {
     const previousTitle = document.title;
@@ -179,32 +162,6 @@ export default function App() {
   const handlePrintCoverLetter = () => {
     setPreviewMode("letter");
     setTimeout(() => triggerPrintWithTitle(), 60);
-  };
-
-  const handleExportWord = async () => {
-    setIsExportingWord(true);
-    try {
-      const filename =
-        previewMode === "letter" && coverLetter.trim()
-          ? await downloadCoverLetterAsWord(cv, coverLetter, {
-              accent: prefs.accent,
-              direction: prefs.direction,
-            })
-          : await downloadCVAsWord(cv, {
-              template: prefs.template,
-              accent: prefs.accent,
-              direction: prefs.direction,
-            });
-      showNotice(`Downloaded ${filename}`);
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : "Failed to export MS Word (.docx) file."
-      );
-    } finally {
-      setIsExportingWord(false);
-    }
   };
 
   const navTabs: Array<{ id: StudioTab; label: string }> = [
@@ -312,24 +269,6 @@ export default function App() {
             onClick={() => setErrorBanner(null)}
             className="p-1 text-red-500 hover:text-red-800 rounded"
             aria-label="Dismiss error"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Dismissible Success Notice Banner */}
-      {noticeBanner && !errorBanner && (
-        <div className="no-print bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-900">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{noticeBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNoticeBanner(null)}
-            className="p-1 text-emerald-600 hover:text-emerald-900 rounded"
-            aria-label="Dismiss notice"
           >
             <X className="w-4 h-4" />
           </button>
@@ -452,7 +391,7 @@ export default function App() {
               )}
             </div>
 
-            {/* Accent Swatches + Direction + Zoom + JSON Export/Import */}
+            {/* Accent Swatches + Direction + Zoom */}
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <div
                 className="flex items-center gap-1.5"
@@ -520,24 +459,6 @@ export default function App() {
                   aria-label="Zoom in"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleExportWord}
-                  disabled={isExportingWord}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
-                >
-                  {isExportingWord ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <FileText className="w-3.5 h-3.5 text-blue-700" />
-                  )}
-                  Download Word
                 </button>
               </div>
             </div>
