@@ -12,8 +12,18 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import type { CVData, EducationItem, ExperienceItem, ProjectItem } from "../types/cv";
-import { EMPTY_CV, SAMPLE_CV } from "../data/sampleCV";
+import type {
+  AwardItem,
+  CVData,
+  CertificationItem,
+  EducationItem,
+  ExperienceItem,
+  ProjectItem,
+  RolePresetId,
+  SocialLinkItem,
+  TemplateId,
+} from "../types/cv";
+import { EMPTY_CV, ROLE_PRESETS } from "../data/sampleCV";
 import {
   enhanceExperienceBullets,
   generateFullCV,
@@ -24,6 +34,7 @@ import {
 interface EditorPanelProps {
   cv: CVData;
   onChange: (next: CVData) => void;
+  onTemplateRecommend?: (tpl: TemplateId) => void;
   onError: (msg: string) => void;
 }
 
@@ -33,10 +44,27 @@ type SectionKey =
   | "experience"
   | "education"
   | "skills"
-  | "projects";
+  | "certifications"
+  | "projects"
+  | "awards";
 
-export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
-  const [openSection, setOpenSection] = useState<SectionKey>("personal");
+export function EditorPanel({
+  cv,
+  onChange,
+  onTemplateRecommend,
+  onError,
+}: EditorPanelProps) {
+  const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
+    personal: true,
+    summary: true,
+    experience: false,
+    education: false,
+    skills: false,
+    certifications: false,
+    projects: false,
+    awards: false,
+  });
+
   const [showAiBuilder, setShowAiBuilder] = useState(false);
   const [aiNotes, setAiNotes] = useState("");
   const [aiTargetRole, setAiTargetRole] = useState("");
@@ -50,11 +78,12 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
 
   const [newSkill, setNewSkill] = useState("");
   const [newLanguage, setNewLanguage] = useState("");
+  const [selectedPreset, setSelectedPreset] = useState<string>("");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const toggleSection = (key: SectionKey) => {
-    setOpenSection((prev) => (prev === key ? prev : key));
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const updatePersonal = (patch: Partial<CVData["personal"]>) => {
@@ -77,7 +106,21 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
         updatePersonal({ photoUrl: reader.result, showPhoto: true });
       }
     };
+    reader.onerror = () => {
+      onError("Could not read the selected image file.");
+    };
     reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handlePresetChange = (presetId: string) => {
+    setSelectedPreset(presetId);
+    const preset = ROLE_PRESETS.find((p) => p.id === (presetId as RolePresetId));
+    if (!preset) return;
+    onChange(preset.data);
+    if (onTemplateRecommend) {
+      onTemplateRecommend(preset.recommendedTemplate);
+    }
   };
 
   const handleBuildFullCV = async () => {
@@ -169,6 +212,33 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
     }
   };
 
+  // Social Links CRUD
+  const addSocialLink = () => {
+    const next: SocialLinkItem = {
+      id: `soc-${Date.now()}`,
+      platform: "",
+      url: "",
+    };
+    onChange({ ...cv, socialLinks: [...(cv.socialLinks ?? []), next] });
+  };
+
+  const updateSocialLink = (id: string, patch: Partial<SocialLinkItem>) => {
+    onChange({
+      ...cv,
+      socialLinks: (cv.socialLinks ?? []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
+  const removeSocialLink = (id: string) => {
+    onChange({
+      ...cv,
+      socialLinks: (cv.socialLinks ?? []).filter((item) => item.id !== id),
+    });
+  };
+
+  // Experience CRUD
   const addExperience = () => {
     const next: ExperienceItem = {
       id: `exp-${Date.now()}`,
@@ -208,6 +278,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
     });
   };
 
+  // Education CRUD
   const addEducation = () => {
     const next: EducationItem = {
       id: `edu-${Date.now()}`,
@@ -236,12 +307,42 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
     });
   };
 
+  // Certifications CRUD
+  const addCertification = () => {
+    const next: CertificationItem = {
+      id: `cert-${Date.now()}`,
+      name: "",
+      issuer: "",
+      year: "",
+      credentialId: "",
+    };
+    onChange({ ...cv, certifications: [...(cv.certifications ?? []), next] });
+  };
+
+  const updateCertification = (id: string, patch: Partial<CertificationItem>) => {
+    onChange({
+      ...cv,
+      certifications: (cv.certifications ?? []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
+  const removeCertification = (id: string) => {
+    onChange({
+      ...cv,
+      certifications: (cv.certifications ?? []).filter((item) => item.id !== id),
+    });
+  };
+
+  // Projects CRUD
   const addProject = () => {
     const next: ProjectItem = {
       id: `proj-${Date.now()}`,
       name: "",
       subtitle: "",
       year: "",
+      link: "",
       description: "",
     };
     onChange({ ...cv, projects: [...cv.projects, next] });
@@ -260,6 +361,34 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
     onChange({
       ...cv,
       projects: cv.projects.filter((item) => item.id !== id),
+    });
+  };
+
+  // Awards CRUD
+  const addAward = () => {
+    const next: AwardItem = {
+      id: `award-${Date.now()}`,
+      title: "",
+      issuer: "",
+      year: "",
+      description: "",
+    };
+    onChange({ ...cv, awards: [...(cv.awards ?? []), next] });
+  };
+
+  const updateAward = (id: string, patch: Partial<AwardItem>) => {
+    onChange({
+      ...cv,
+      awards: (cv.awards ?? []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
+  const removeAward = (id: string) => {
+    onChange({
+      ...cv,
+      awards: (cv.awards ?? []).filter((item) => item.id !== id),
     });
   };
 
@@ -297,10 +426,10 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
             Resume Content
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Edit fields below or draft from raw career notes.
+            Fill out your details, pick a role sample, or draft with AI.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setShowAiBuilder((v) => !v)}
@@ -309,21 +438,30 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
             <Wand2 className="w-3.5 h-3.5" />
             Draft CV with AI
           </button>
-          <button
-            type="button"
-            onClick={() => onChange(SAMPLE_CV)}
-            className="px-3 py-2 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          <select
+            aria-label="Load role example"
+            value={selectedPreset}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            className="px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 focus:outline-none focus:border-blue-600"
           >
-            Sample
-          </button>
+            <option value="">Role Examples...</option>
+            {ROLE_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
-            onClick={() => onChange(EMPTY_CV)}
-            title="Clear all fields"
+            onClick={() => {
+              onChange(EMPTY_CV);
+              setSelectedPreset("");
+            }}
+            title="Clear all form fields"
             className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Clear
+            Clear Form
           </button>
         </div>
       </div>
@@ -337,7 +475,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 Generate Complete CV from Notes
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Paste your old resume, LinkedIn bio, or describe your experience in plain language.
+                Paste your old resume, LinkedIn bio, or describe your background in English or Urdu.
               </p>
             </div>
             <button
@@ -354,7 +492,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
             rows={4}
             value={aiNotes}
             onChange={(e) => setAiNotes(e.target.value)}
-            placeholder="e.g., I am Bilal Ahmed from Lahore with 4 years of experience as a Full-Stack Developer using React, Node.js, and PostgreSQL at Systems Ltd and a fintech startup..."
+            placeholder="e.g., I am Bilal Ahmed from Lahore with 4 years of experience as a Full-Stack Developer using React, Node.js, and PostgreSQL..."
             className={inputClass}
           />
 
@@ -377,6 +515,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 className={inputClass}
               >
                 <option value="English">English</option>
+                <option value="Urdu">Urdu (اردو)</option>
                 <option value="German">German</option>
                 <option value="French">French</option>
                 <option value="Spanish">Spanish</option>
@@ -423,19 +562,19 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
           className="w-full py-4 flex items-center justify-between text-left"
         >
           <span className="text-sm font-semibold text-slate-900">
-            01. Personal Details & Portrait
+            01. Personal Details & Social Links
           </span>
-          {openSection === "personal" ? (
+          {openSections.personal ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "personal" && (
+        {openSections.personal && (
           <div className="pb-6 space-y-4">
             {/* Photo Upload Row */}
-            <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
               <div className="flex items-center gap-3 min-w-0">
                 {cv.personal.photoUrl ? (
                   <img
@@ -450,9 +589,11 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900">Profile Photo</p>
+                  <p className="text-xs font-semibold text-slate-900">
+                    Profile Photo
+                  </p>
                   <p className="text-[11px] text-slate-500 truncate">
-                    Optional portrait for photo-ready templates
+                    Optional portrait included in PDF & preview
                   </p>
                 </div>
               </div>
@@ -471,19 +612,33 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 >
                   Upload
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updatePersonal({ showPhoto: !cv.personal.showPhoto })
-                  }
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border whitespace-nowrap ${
-                    cv.personal.showPhoto
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {cv.personal.showPhoto ? "Shown" : "Hidden"}
-                </button>
+                {cv.personal.photoUrl && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePersonal({ showPhoto: !cv.personal.showPhoto })
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border whitespace-nowrap ${
+                        cv.personal.showPhoto
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {cv.personal.showPhoto ? "Shown" : "Hidden"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePersonal({ photoUrl: "", showPhoto: false })
+                      }
+                      className="p-1.5 text-slate-400 hover:text-red-600 rounded"
+                      title="Remove photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -499,7 +654,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 />
               </div>
               <div>
-                <label className={labelClass}>Target Job Title</label>
+                <label className={labelClass}>Professional Job Title</label>
                 <input
                   type="text"
                   value={cv.personal.jobTitle}
@@ -519,7 +674,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 />
               </div>
               <div>
-                <label className={labelClass}>Phone</label>
+                <label className={labelClass}>Phone Number</label>
                 <input
                   type="text"
                   value={cv.personal.phone}
@@ -539,7 +694,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 />
               </div>
               <div>
-                <label className={labelClass}>Portfolio / Website</label>
+                <label className={labelClass}>Portfolio Website</label>
                 <input
                   type="text"
                   value={cv.personal.website}
@@ -559,6 +714,53 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 />
               </div>
             </div>
+
+            {/* Additional Social Media Links */}
+            <div className="pt-2 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-slate-600">
+                  Social Media & Other Links (GitHub, Behance, X, etc.)
+                </label>
+                <button
+                  type="button"
+                  onClick={addSocialLink}
+                  className="text-xs font-semibold text-blue-700 hover:text-blue-800 inline-flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Link
+                </button>
+              </div>
+              {(cv.socialLinks ?? []).map((soc) => (
+                <div key={soc.id} className="grid grid-cols-[120px_1fr_auto] gap-2">
+                  <input
+                    type="text"
+                    value={soc.platform}
+                    onChange={(e) =>
+                      updateSocialLink(soc.id, { platform: e.target.value })
+                    }
+                    placeholder="GitHub"
+                    className={inputClass}
+                  />
+                  <input
+                    type="text"
+                    value={soc.url}
+                    onChange={(e) =>
+                      updateSocialLink(soc.id, { url: e.target.value })
+                    }
+                    placeholder="github.com/username"
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSocialLink(soc.id)}
+                    className="p-2 text-slate-400 hover:text-red-600"
+                    title="Remove link"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>
@@ -573,18 +775,18 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
           <span className="text-sm font-semibold text-slate-900">
             02. Professional Summary
           </span>
-          {openSection === "summary" ? (
+          {openSections.summary ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "summary" && (
+        {openSections.summary && (
           <div className="pb-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-slate-500">
-                Keep it crisp: 2 to 4 sentences summarizing scope and outcomes.
+                2 to 4 crisp sentences summarizing your expertise and key results.
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -631,14 +833,14 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
           <span className="text-sm font-semibold text-slate-900">
             03. Work Experience ({cv.experience.length})
           </span>
-          {openSection === "experience" ? (
+          {openSections.experience ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "experience" && (
+        {openSections.experience && (
           <div className="pb-6 space-y-5">
             <div className="flex items-center justify-between">
               <p className="text-xs text-slate-500">
@@ -852,14 +1054,14 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
           <span className="text-sm font-semibold text-slate-900">
             04. Education ({cv.education.length})
           </span>
-          {openSection === "education" ? (
+          {openSections.education ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "education" && (
+        {openSections.education && (
           <div className="pb-6 space-y-4">
             <div className="flex justify-end">
               <button
@@ -937,7 +1139,9 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={labelClass}>Honors / GPA / Focus (optional)</label>
+                    <label className={labelClass}>
+                      Honors / GPA / Focus (optional)
+                    </label>
                     <input
                       type="text"
                       value={edu.details}
@@ -965,14 +1169,14 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
           <span className="text-sm font-semibold text-slate-900">
             05. Skills & Languages ({cv.skills.length})
           </span>
-          {openSection === "skills" ? (
+          {openSections.skills ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "skills" && (
+        {openSections.skills && (
           <div className="pb-6 space-y-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -1031,7 +1235,9 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                           if (!cv.skills.includes(skill)) {
                             onChange({ ...cv, skills: [...cv.skills, skill] });
                           }
-                          setSuggestedSkills((prev) => prev.filter((s) => s !== skill));
+                          setSuggestedSkills((prev) =>
+                            prev.filter((s) => s !== skill)
+                          );
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-blue-600 hover:text-blue-700"
                       >
@@ -1083,7 +1289,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                       handleAddLanguage();
                     }
                   }}
-                  placeholder="e.g., English (Native)"
+                  placeholder="e.g., English (Native), Urdu (Fluent)"
                   className={inputClass}
                 />
                 <button
@@ -1122,24 +1328,133 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
         )}
       </section>
 
-      {/* 06. Selected Projects */}
-      <section>
+      {/* 06. Certifications */}
+      <section className="border-b border-slate-200">
         <button
           type="button"
-          onClick={() => toggleSection("projects")}
+          onClick={() => toggleSection("certifications")}
           className="w-full py-4 flex items-center justify-between text-left"
         >
           <span className="text-sm font-semibold text-slate-900">
-            06. Projects & Certifications ({cv.projects.length})
+            06. Certifications ({(cv.certifications ?? []).length})
           </span>
-          {openSection === "projects" ? (
+          {openSections.certifications ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
             <ChevronDown className="w-4 h-4 text-slate-400" />
           )}
         </button>
 
-        {openSection === "projects" && (
+        {openSections.certifications && (
+          <div className="pb-6 space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={addCertification}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Certification
+              </button>
+            </div>
+
+            {(cv.certifications ?? []).length === 0 && (
+              <p className="text-xs text-slate-500 py-2">
+                Add industry licenses, technical certificates, or completed courses.
+              </p>
+            )}
+
+            {(cv.certifications ?? []).map((cert) => (
+              <div
+                key={cert.id}
+                className="p-4 rounded-xl bg-white border border-slate-200 space-y-3"
+              >
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => removeCertification(cert.id)}
+                    className="text-xs text-slate-400 hover:text-red-600 inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Certification Title</label>
+                    <input
+                      type="text"
+                      value={cert.name}
+                      onChange={(e) =>
+                        updateCertification(cert.id, { name: e.target.value })
+                      }
+                      placeholder="AWS Certified Solutions Architect"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Issuing Organization</label>
+                    <input
+                      type="text"
+                      value={cert.issuer}
+                      onChange={(e) =>
+                        updateCertification(cert.id, { issuer: e.target.value })
+                      }
+                      placeholder="Amazon Web Services"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Year</label>
+                    <input
+                      type="text"
+                      value={cert.year}
+                      onChange={(e) =>
+                        updateCertification(cert.id, { year: e.target.value })
+                      }
+                      placeholder="2024"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Credential ID (optional)</label>
+                    <input
+                      type="text"
+                      value={cert.credentialId}
+                      onChange={(e) =>
+                        updateCertification(cert.id, {
+                          credentialId: e.target.value,
+                        })
+                      }
+                      placeholder="AWS-ASA-84920"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 07. Projects */}
+      <section className="border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => toggleSection("projects")}
+          className="w-full py-4 flex items-center justify-between text-left"
+        >
+          <span className="text-sm font-semibold text-slate-900">
+            07. Projects ({cv.projects.length})
+          </span>
+          {openSections.projects ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {openSections.projects && (
           <div className="pb-6 space-y-4">
             <div className="flex justify-end">
               <button
@@ -1153,8 +1468,8 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
             </div>
 
             {cv.projects.length === 0 && (
-              <p className="text-xs text-slate-500 py-3">
-                Add key projects, open-source work, or certifications to stand out.
+              <p className="text-xs text-slate-500 py-2">
+                Add key projects, open-source work, or capstone assignments.
               </p>
             )}
 
@@ -1175,7 +1490,7 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
-                    <label className={labelClass}>Project / Certificate Name</label>
+                    <label className={labelClass}>Project Name</label>
                     <input
                       type="text"
                       value={proj.name}
@@ -1198,8 +1513,8 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                       className={inputClass}
                     />
                   </div>
-                  <div className="sm:col-span-3">
-                    <label className={labelClass}>Subtitle / Link</label>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Subtitle / Role</label>
                     <input
                       type="text"
                       value={proj.subtitle}
@@ -1207,6 +1522,18 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                         updateProject(proj.id, { subtitle: e.target.value })
                       }
                       placeholder="Open-source A4 layout engine"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>URL / Link (optional)</label>
+                    <input
+                      type="text"
+                      value={proj.link ?? ""}
+                      onChange={(e) =>
+                        updateProject(proj.id, { link: e.target.value })
+                      }
+                      placeholder="github.com/..."
                       className={inputClass}
                     />
                   </div>
@@ -1219,6 +1546,113 @@ export function EditorPanel({ cv, onChange, onError }: EditorPanelProps) {
                         updateProject(proj.id, { description: e.target.value })
                       }
                       placeholder="Summarize what you built and its impact..."
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 08. Awards & Honors */}
+      <section>
+        <button
+          type="button"
+          onClick={() => toggleSection("awards")}
+          className="w-full py-4 flex items-center justify-between text-left"
+        >
+          <span className="text-sm font-semibold text-slate-900">
+            08. Awards & Honors ({(cv.awards ?? []).length})
+          </span>
+          {openSections.awards ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {openSections.awards && (
+          <div className="pb-6 space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={addAward}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Award
+              </button>
+            </div>
+
+            {(cv.awards ?? []).length === 0 && (
+              <p className="text-xs text-slate-500 py-2">
+                Add scholarships, hackathon wins, or company recognition awards.
+              </p>
+            )}
+
+            {(cv.awards ?? []).map((award) => (
+              <div
+                key={award.id}
+                className="p-4 rounded-xl bg-white border border-slate-200 space-y-3"
+              >
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => removeAward(award.id)}
+                    className="text-xs text-slate-400 hover:text-red-600 inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Award Title</label>
+                    <input
+                      type="text"
+                      value={award.title}
+                      onChange={(e) =>
+                        updateAward(award.id, { title: e.target.value })
+                      }
+                      placeholder="Engineering Excellence Award"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Year</label>
+                    <input
+                      type="text"
+                      value={award.year}
+                      onChange={(e) =>
+                        updateAward(award.id, { year: e.target.value })
+                      }
+                      placeholder="2024"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>Issuer / Organization</label>
+                    <input
+                      type="text"
+                      value={award.issuer}
+                      onChange={(e) =>
+                        updateAward(award.id, { issuer: e.target.value })
+                      }
+                      placeholder="Linearity Cloud"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>Description (optional)</label>
+                    <textarea
+                      rows={2}
+                      value={award.description}
+                      onChange={(e) =>
+                        updateAward(award.id, { description: e.target.value })
+                      }
+                      placeholder="Brief context about the achievement..."
                       className={inputClass}
                     />
                   </div>

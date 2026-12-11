@@ -1,8 +1,36 @@
-export type TemplateId = "executive" | "classic" | "swiss" | "sidebar";
+export type TemplateId =
+  | "executive"
+  | "classic"
+  | "swiss"
+  | "sidebar"
+  | "academic"
+  | "creative";
 
-export type AccentColorId = "charcoal" | "navy" | "cobalt" | "forest" | "burgundy";
+export type AccentColorId =
+  | "charcoal"
+  | "navy"
+  | "cobalt"
+  | "forest"
+  | "burgundy";
 
 export type StudioTab = "editor" | "tailor" | "review" | "cover-letter";
+
+export type TextDirection = "ltr" | "rtl";
+
+export type RolePresetId =
+  | "experienced"
+  | "graduate"
+  | "student"
+  | "teacher"
+  | "it"
+  | "business"
+  | "creative";
+
+export interface SocialLinkItem {
+  id: string;
+  platform: string;
+  url: string;
+}
 
 export interface PersonalInfo {
   fullName: string;
@@ -36,10 +64,27 @@ export interface EducationItem {
   details: string;
 }
 
+export interface CertificationItem {
+  id: string;
+  name: string;
+  issuer: string;
+  year: string;
+  credentialId: string;
+}
+
 export interface ProjectItem {
   id: string;
   name: string;
   subtitle: string;
+  year: string;
+  link: string;
+  description: string;
+}
+
+export interface AwardItem {
+  id: string;
+  title: string;
+  issuer: string;
   year: string;
   description: string;
 }
@@ -51,7 +96,10 @@ export interface CVData {
   education: EducationItem[];
   skills: string[];
   languages: string[];
+  certifications: CertificationItem[];
   projects: ProjectItem[];
+  awards: AwardItem[];
+  socialLinks: SocialLinkItem[];
 }
 
 export interface JobTailorResult {

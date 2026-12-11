@@ -11,6 +11,12 @@ async function postJson<TResponse>(url: string, body: unknown): Promise<TRespons
     body: JSON.stringify(body),
   });
 
+  if (res.status === 404) {
+    throw new Error(
+      "AI service endpoints are unavailable in static hosting mode. Manual CV editing, templates, PDF export, and JSON import/export continue to work."
+    );
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(
@@ -32,7 +38,10 @@ export async function generateFullCV(payload: {
     education?: Array<Omit<CVData["education"][number], "id">>;
     skills?: string[];
     languages?: string[];
+    certifications?: Array<Omit<CVData["certifications"][number], "id">>;
     projects?: Array<Omit<CVData["projects"][number], "id">>;
+    awards?: Array<Omit<CVData["awards"][number], "id">>;
+    socialLinks?: Array<Omit<CVData["socialLinks"][number], "id">>;
   }>("/api/cv/generate-full", payload);
 
   const stamp = Date.now();
@@ -69,12 +78,32 @@ export async function generateFullCV(payload: {
     })),
     skills: raw.skills ?? [],
     languages: raw.languages ?? [],
+    certifications: (raw.certifications ?? []).map((item, idx) => ({
+      id: `cert-ai-${stamp}-${idx}`,
+      name: item.name ?? "",
+      issuer: item.issuer ?? "",
+      year: item.year ?? "",
+      credentialId: item.credentialId ?? "",
+    })),
     projects: (raw.projects ?? []).map((item, idx) => ({
       id: `proj-ai-${stamp}-${idx}`,
       name: item.name ?? "",
       subtitle: item.subtitle ?? "",
       year: item.year ?? "",
+      link: item.link ?? "",
       description: item.description ?? "",
+    })),
+    awards: (raw.awards ?? []).map((item, idx) => ({
+      id: `award-ai-${stamp}-${idx}`,
+      title: item.title ?? "",
+      issuer: item.issuer ?? "",
+      year: item.year ?? "",
+      description: item.description ?? "",
+    })),
+    socialLinks: (raw.socialLinks ?? []).map((item, idx) => ({
+      id: `soc-ai-${stamp}-${idx}`,
+      platform: item.platform ?? "",
+      url: item.url ?? "",
     })),
   };
 }

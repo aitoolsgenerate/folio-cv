@@ -143,6 +143,19 @@ Guidelines:
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
               },
+              certifications: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    issuer: { type: Type.STRING },
+                    year: { type: Type.STRING },
+                    credentialId: { type: Type.STRING },
+                  },
+                  required: ["name"],
+                },
+              },
               projects: {
                 type: Type.ARRAY,
                 items: {
@@ -151,9 +164,34 @@ Guidelines:
                     name: { type: Type.STRING },
                     subtitle: { type: Type.STRING },
                     year: { type: Type.STRING },
+                    link: { type: Type.STRING },
                     description: { type: Type.STRING },
                   },
                   required: ["name", "description"],
+                },
+              },
+              awards: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    issuer: { type: Type.STRING },
+                    year: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                  },
+                  required: ["title"],
+                },
+              },
+              socialLinks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    platform: { type: Type.STRING },
+                    url: { type: Type.STRING },
+                  },
+                  required: ["platform", "url"],
                 },
               },
             },
