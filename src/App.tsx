@@ -191,6 +191,7 @@ export default function App() {
               direction: prefs.direction,
             })
           : await downloadCVAsWord(cv, {
+              template: prefs.template,
               accent: prefs.accent,
               direction: prefs.direction,
             });
