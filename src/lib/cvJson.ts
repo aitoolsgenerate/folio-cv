@@ -193,11 +193,16 @@ function asStringArray(val: unknown): string[] {
 }
 
 const VALID_TEMPLATES: TemplateId[] = [
+  "simple-classic",
   "emerald-split",
   "navy-executive",
   "obsidian-ember",
   "azure-corporate",
   "monochrome-blob",
+  "teal-ribbon",
+  "plum-banner",
+  "crimson-dark",
+  "cobalt-wave",
   "royal-biodata",
   "gold-slate-biodata",
 ];
@@ -206,9 +211,13 @@ const VALID_ACCENTS: AccentColorId[] = [
   "original",
   "navy",
   "forest",
-  "ember",
+  "teal",
   "cobalt",
+  "plum",
   "burgundy",
+  "crimson",
+  "ember",
+  "gold",
   "charcoal",
 ];
 

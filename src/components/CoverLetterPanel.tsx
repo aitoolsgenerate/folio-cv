@@ -13,6 +13,8 @@ interface CoverLetterPanelProps {
   onJobDescriptionChange: (val: string) => void;
   onError: (msg: string) => void;
   onPrintLetter: () => void;
+  onExportLetterWord: () => void;
+  isExportingWord?: boolean;
 }
 
 export function CoverLetterPanel({
@@ -25,9 +27,11 @@ export function CoverLetterPanel({
   onJobDescriptionChange,
   onError,
   onPrintLetter,
+  onExportLetterWord,
+  isExportingWord,
 }: CoverLetterPanelProps) {
   const [targetRole, setTargetRole] = useState(cv.personal.jobTitle || "");
-  const [tone, setTone] = useState("Executive & Direct");
+  const [tone, setTone] = useState("Formal & Direct");
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -110,7 +114,7 @@ export function CoverLetterPanel({
             onChange={(e) => setTone(e.target.value)}
             className={inputClass}
           >
-            <option value="Executive & Direct">Executive & Direct</option>
+            <option value="Formal & Direct">Formal & Direct</option>
             <option value="Warm & Collaborative">Warm & Collaborative</option>
             <option value="Concise Startup">Concise Startup</option>
             <option value="Academic & Formal">Academic & Formal</option>
@@ -176,11 +180,20 @@ export function CoverLetterPanel({
               </button>
               <button
                 type="button"
+                onClick={onExportLetterWord}
+                disabled={isExportingWord}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Export Word (.docx)
+              </button>
+              <button
+                type="button"
                 onClick={onPrintLetter}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
               >
                 <Printer className="w-3.5 h-3.5" />
-                Export Letter PDF
+                Export PDF
               </button>
             </div>
           </div>

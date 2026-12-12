@@ -1,28 +1,37 @@
 export type TemplateId =
+  | "simple-classic"
   | "emerald-split"
   | "navy-executive"
   | "obsidian-ember"
   | "azure-corporate"
   | "monochrome-blob"
   | "royal-biodata"
-  | "gold-slate-biodata";
+  | "gold-slate-biodata"
+  | "teal-ribbon"
+  | "plum-banner"
+  | "crimson-dark"
+  | "cobalt-wave";
 
 export type AccentColorId =
   | "original"
-  | "charcoal"
   | "navy"
-  | "cobalt"
   | "forest"
+  | "teal"
+  | "cobalt"
+  | "plum"
   | "burgundy"
-  | "ember";
+  | "crimson"
+  | "ember"
+  | "gold"
+  | "charcoal";
 
 export type StudioTab = "editor" | "tailor" | "review" | "cover-letter";
 
 export type TextDirection = "ltr" | "rtl";
 
 export type RolePresetId =
-  | "experienced"
-  | "graduate"
+  | "simple"
+  | "fresher"
   | "student"
   | "teacher"
   | "it"

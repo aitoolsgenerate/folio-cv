@@ -65,11 +65,11 @@ export const ACCENT_COLORS: Record<
     softBg: "#F0FDF4",
     border: "#BBF7D0",
   },
-  ember: {
-    label: "Burnt Orange",
-    hex: "#B93A0A",
-    softBg: "#FFF7ED",
-    border: "#FED7AA",
+  teal: {
+    label: "Deep Teal",
+    hex: "#0F4C5C",
+    softBg: "#F0FDFA",
+    border: "#99F6E4",
   },
   cobalt: {
     label: "Azure Blue",
@@ -77,14 +77,38 @@ export const ACCENT_COLORS: Record<
     softBg: "#EFF6FF",
     border: "#BFDBFE",
   },
+  plum: {
+    label: "Royal Plum",
+    hex: "#4A1942",
+    softBg: "#FAF5FF",
+    border: "#E9D5FF",
+  },
   burgundy: {
     label: "Royal Maroon",
     hex: "#5B0B13",
     softBg: "#FEF2F2",
     border: "#FECACA",
   },
+  crimson: {
+    label: "Crimson Red",
+    hex: "#991B1B",
+    softBg: "#FEF2F2",
+    border: "#FECACA",
+  },
+  ember: {
+    label: "Burnt Orange",
+    hex: "#B93A0A",
+    softBg: "#FFF7ED",
+    border: "#FED7AA",
+  },
+  gold: {
+    label: "Ochre Gold",
+    hex: "#B48936",
+    softBg: "#FEFCE8",
+    border: "#FDE68A",
+  },
   charcoal: {
-    label: "Obsidian",
+    label: "Obsidian Black",
     hex: "#18181B",
     softBg: "#F4F4F5",
     border: "#D4D4D8",
@@ -95,41 +119,79 @@ export const TEMPLATE_OPTIONS: Array<{
   id: TemplateId;
   label: string;
   subtitle: string;
+  swatches: [string, string];
 }> = [
+  {
+    id: "simple-classic",
+    label: "Simple Clean",
+    subtitle: "Classic White Single-Column",
+    swatches: ["#FFFFFF", "#0F172A"],
+  },
   {
     id: "emerald-split",
     label: "Emerald Split",
     subtitle: "Cream & Forest Green Ribbons",
+    swatches: ["#F2EFEA", "#164A15"],
   },
   {
     id: "navy-executive",
-    label: "Navy Executive",
+    label: "Navy Sidebar",
     subtitle: "Deep Navy Sidebar & Bars",
+    swatches: ["#0B2256", "#FFFFFF"],
   },
   {
     id: "obsidian-ember",
-    label: "Obsidian Ember",
-    subtitle: "Black & Burnt Orange",
+    label: "Black & Orange",
+    subtitle: "Obsidian Dark & Burnt Orange",
+    swatches: ["#0A0A0A", "#B93A0A"],
   },
   {
     id: "azure-corporate",
-    label: "Azure Corporate",
-    subtitle: "Navy Banner & Blue Rail",
+    label: "Blue Corporate",
+    subtitle: "Navy Star Banner & Azure Rail",
+    swatches: ["#0B2B63", "#0070C0"],
   },
   {
     id: "monochrome-blob",
-    label: "Modern Organic",
-    subtitle: "Monochrome Curves & Pills",
+    label: "Modern Curve",
+    subtitle: "Black Waves & Silver Pills",
+    swatches: ["#0F0F0F", "#D8DADF"],
+  },
+  {
+    id: "teal-ribbon",
+    label: "Teal Diagonal",
+    subtitle: "Ivory & Deep Teal Ribbons",
+    swatches: ["#F8F6F2", "#0F4C5C"],
+  },
+  {
+    id: "plum-banner",
+    label: "Plum & Gold",
+    subtitle: "Royal Plum Hero & Gold Accent",
+    swatches: ["#3B1742", "#D4A359"],
+  },
+  {
+    id: "crimson-dark",
+    label: "Crimson Dark",
+    subtitle: "Obsidian Dark & Crimson Tabs",
+    swatches: ["#121318", "#991B1B"],
+  },
+  {
+    id: "cobalt-wave",
+    label: "Cobalt Wave",
+    subtitle: "Blue Waves & Rounded Cards",
+    swatches: ["#1D4ED8", "#DBEAFE"],
   },
   {
     id: "royal-biodata",
-    label: "Royal Biodata",
-    subtitle: "Maroon & Gold Ornamental",
+    label: "Royal Maroon",
+    subtitle: "Maroon & Gold Biodata Card",
+    swatches: ["#5B0B13", "#E8C37A"],
   },
   {
     id: "gold-slate-biodata",
     label: "Gold & Slate",
     subtitle: "Two-Tone Biodata & CV",
+    swatches: ["#B48936", "#222222"],
   },
 ];
 
@@ -146,7 +208,7 @@ export const SAMPLE_CV: CVData = {
     showPhoto: true,
   },
   summary:
-    "Creative Senior Graphic & Product Designer with 7+ years crafting high-impact brand identities, responsive digital products, and scalable design systems. Known for blending editorial typography, clean visual storytelling, and engineering precision across web and print.",
+    "Senior Graphic & Product Designer with 7+ years crafting high-impact brand identities, responsive digital products, and scalable design systems. Known for blending refined typography, clean visual storytelling, and engineering precision across web and print.",
   experience: [
     {
       id: "exp-1",
@@ -292,14 +354,14 @@ export const ROLE_PRESETS: Array<{
   data: CVData;
 }> = [
   {
-    id: "experienced",
-    label: "Experienced Executive",
-    recommendedTemplate: "navy-executive",
+    id: "simple",
+    label: "Simple Classic CV",
+    recommendedTemplate: "simple-classic",
     data: SAMPLE_CV,
   },
   {
-    id: "graduate",
-    label: "Fresh Graduate",
+    id: "fresher",
+    label: "Fresher / Entry-Level",
     recommendedTemplate: "emerald-split",
     data: {
       personal: {
@@ -314,7 +376,7 @@ export const ROLE_PRESETS: Array<{
         showPhoto: true,
       },
       summary:
-        "Enthusiastic Computer Science graduate eager to start a promising career. Looking for an entry-level position where I can contribute positively to a team and gain valuable experience across design, software, and operations.",
+        "Motivated Computer Science fresher eager to start a promising career. Looking for an entry-level position where I can contribute positively to a team and gain valuable experience across design, software, and operations.",
       experience: [
         {
           id: "grad-exp-1",
@@ -405,7 +467,7 @@ export const ROLE_PRESETS: Array<{
     data: {
       personal: {
         fullName: "Ayesha Siddiqui",
-        jobTitle: "Business & Analytics Graduate",
+        jobTitle: "Business & Analytics Specialist",
         email: "ayesha.siddiqui@example.edu",
         phone: "+92 321 5541092",
         location: "Karachi, Pakistan",
@@ -415,7 +477,7 @@ export const ROLE_PRESETS: Array<{
         showPhoto: true,
       },
       summary:
-        "Detail-oriented BBA (Analytics) graduate seeking a growth-focused analyst role. Skilled in financial modeling, SQL, dashboard reporting, and structured team leadership.",
+        "Detail-oriented BBA (Analytics) specialist seeking a growth-focused analyst role. Skilled in financial modeling, SQL, dashboard reporting, and structured team leadership.",
       experience: [
         {
           id: "stu-exp-1",
@@ -543,7 +605,7 @@ export const ROLE_PRESETS: Array<{
           degree: "B.S. in Software Engineering",
           location: "Seattle, WA",
           year: "2017",
-          details: "Honours Graduate",
+          details: "Honours Distinction",
         },
       ],
       skills: [
@@ -581,7 +643,7 @@ export const ROLE_PRESETS: Array<{
   },
   {
     id: "business",
-    label: "Executive Dark & Orange",
+    label: "Operations Dark & Orange",
     recommendedTemplate: "obsidian-ember",
     data: {
       personal: {
@@ -596,7 +658,7 @@ export const ROLE_PRESETS: Array<{
         showPhoto: true,
       },
       summary:
-        "Results-driven Executive Leader with 9+ years steering commercial growth, operational excellence, and cross-functional teams across enterprise SaaS and logistics firms.",
+        "Results-driven Operations Leader with 9+ years steering commercial growth, operational excellence, and cross-functional teams across enterprise SaaS and logistics firms.",
       experience: [
         {
           id: "biz-exp-1",
@@ -635,7 +697,7 @@ export const ROLE_PRESETS: Array<{
         },
       ],
       skills: [
-        "Executive Leadership",
+        "Operations Leadership",
         "Communication",
         "P&L Management",
         "Strategic Planning",
@@ -736,7 +798,7 @@ export const ROLE_PRESETS: Array<{
         showPhoto: true,
       },
       summary:
-        "Multidisciplinary Brand & Product Designer crafting visual identities, editorial web experiences, and multi-platform design systems for consumer technology and cultural brands.",
+        "Multidisciplinary Brand & Product Designer crafting visual identities, clean web experiences, and multi-platform design systems for consumer technology and cultural brands.",
       experience: [
         {
           id: "cre-exp-1",

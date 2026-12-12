@@ -126,6 +126,17 @@ function ColonPairRow({
   );
 }
 
+function darkenHex(hex: string, factor = 0.65): string {
+  const clean = hex.replace(/^#/, "");
+  if (clean.length !== 6) return hex;
+  const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor));
+  const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor));
+  const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor));
+  return `#${r.toString(16).padStart(2, "0")}${g
+    .toString(16)
+    .padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
 export function CVPreviewSheet({
   cv,
   template,
@@ -174,6 +185,229 @@ export function CVPreviewSheet({
   const validHobbies = (hobbies ?? []).filter((h) => h.trim());
 
   const showPhotoSlot = Boolean(personal.showPhoto);
+
+  // =========================================================================
+  // 0. SIMPLE CLEAN — Crisp Classic White Single-Column CV (Optional Photo)
+  // =========================================================================
+  if (template === "simple-classic") {
+    const ink = isOriginal ? "#0F172A" : palette.hex;
+    const contactLine = [
+      personal.phone,
+      personal.email,
+      personal.location,
+      personal.linkedin,
+      personal.website,
+      ...extraSocialItems,
+    ].filter(Boolean);
+
+    return (
+      <div
+        dir={direction}
+        className="cv-sheet-page cv-sheet-simple urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 px-[18mm] py-[16mm] flex flex-col gap-5"
+      >
+        {/* Clean Header */}
+        <header
+          className="flex items-start justify-between gap-6 pb-4 border-b-2"
+          style={{ borderColor: ink }}
+        >
+          <div className="flex-1 min-w-0">
+            <h1
+              className="text-[28px] font-bold tracking-tight text-slate-950 leading-tight"
+              style={{ fontFamily: "var(--font-display)", color: ink }}
+            >
+              {personal.fullName || "Your Full Name"}
+            </h1>
+            {personal.jobTitle && (
+              <p className="text-[13px] font-semibold text-slate-700 mt-1">
+                {personal.jobTitle}
+              </p>
+            )}
+            {contactLine.length > 0 && (
+              <p className="text-[10.5px] text-slate-600 mt-2.5 leading-relaxed">
+                {contactLine.join("   ·   ")}
+              </p>
+            )}
+          </div>
+
+          {showPhotoSlot && (
+            <div className="w-24 h-28 rounded-lg border border-slate-300 p-0.5 bg-white shadow-sm overflow-hidden shrink-0">
+              <CandidatePhoto
+                photoUrl={personal.photoUrl}
+                fullName={personal.fullName}
+                className="w-full h-full rounded-[6px]"
+              />
+            </div>
+          )}
+        </header>
+
+        {summary.trim() && (
+          <section className="space-y-1.5">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Professional Summary
+            </h2>
+            <p className="text-[11px] leading-[1.6] text-slate-700">
+              {summary}
+            </p>
+          </section>
+        )}
+
+        {validExp.length > 0 && (
+          <section className="space-y-2.5">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Work Experience
+            </h2>
+            <div className="space-y-3">
+              {validExp.map((exp) => (
+                <div key={exp.id} className="avoid-break space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-[11.5px] font-bold text-slate-900">
+                      {exp.role}
+                      {exp.company ? ` — ${exp.company}` : ""}
+                    </h3>
+                    <span className="text-[10.5px] font-medium text-slate-600 tabular-nums shrink-0">
+                      {[exp.startDate, exp.current ? "Present" : exp.endDate]
+                        .filter(Boolean)
+                        .join(" – ")}
+                    </span>
+                  </div>
+                  {exp.location && (
+                    <p className="text-[10px] text-slate-500">{exp.location}</p>
+                  )}
+                  <ul className="space-y-0.5 text-[11px] text-slate-700 list-disc list-inside">
+                    {exp.bullets
+                      .filter((b) => b.trim())
+                      .map((b, idx) => (
+                        <li key={idx}>{b}</li>
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {validEdu.length > 0 && (
+          <section className="space-y-2">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Education
+            </h2>
+            <div className="space-y-2">
+              {validEdu.map((edu) => (
+                <div key={edu.id} className="avoid-break">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-[11.5px] font-bold text-slate-900">
+                      {edu.degree}
+                    </h3>
+                    <span className="text-[10.5px] font-medium text-slate-600 tabular-nums shrink-0">
+                      {edu.year}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-600">
+                    {[edu.institution, edu.location, edu.details]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(skills.length > 0 || languages.length > 0) && (
+          <section className="space-y-1.5">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Skills &amp; Languages
+            </h2>
+            {skills.length > 0 && (
+              <p className="text-[11px] text-slate-700 leading-relaxed">
+                <span className="font-semibold text-slate-900">Skills:</span>{" "}
+                {skills.join(" · ")}
+              </p>
+            )}
+            {languages.length > 0 && (
+              <p className="text-[11px] text-slate-700">
+                <span className="font-semibold text-slate-900">Languages:</span>{" "}
+                {languages.join(" · ")}
+              </p>
+            )}
+          </section>
+        )}
+
+        {(validProjects.length > 0 ||
+          validCerts.length > 0 ||
+          validAwards.length > 0) && (
+          <section className="space-y-1.5">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Projects, Certifications &amp; Awards
+            </h2>
+            <ul className="space-y-1 text-[11px] text-slate-700 list-disc list-inside">
+              {validProjects.map((p) => (
+                <li key={p.id}>
+                  <span className="font-semibold text-slate-900">{p.name}</span>
+                  {p.description ? ` — ${p.description}` : ""}
+                </li>
+              ))}
+              {validCerts.map((c) => (
+                <li key={c.id}>
+                  <span className="font-semibold text-slate-900">{c.name}</span>
+                  {c.issuer ? ` (${c.issuer})` : ""}
+                  {c.year ? ` · ${c.year}` : ""}
+                </li>
+              ))}
+              {validAwards.map((a) => (
+                <li key={a.id}>
+                  <span className="font-semibold text-slate-900">{a.title}</span>
+                  {a.issuer ? ` — ${a.issuer}` : ""}
+                  {a.year ? ` (${a.year})` : ""}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {(validHobbies.length > 0 || validRefs.length > 0) && (
+          <section className="space-y-1.5">
+            <h2
+              className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b border-slate-300"
+              style={{ color: ink }}
+            >
+              Additional Details
+            </h2>
+            {validHobbies.length > 0 && (
+              <p className="text-[11px] text-slate-700">
+                <span className="font-semibold text-slate-900">Hobbies:</span>{" "}
+                {validHobbies.join(", ")}
+              </p>
+            )}
+            {validRefs.map((ref) => (
+              <p key={ref.id} className="text-[11px] text-slate-700">
+                <span className="font-semibold text-slate-900">
+                  Reference — {ref.name}
+                </span>
+                {ref.title ? `, ${ref.title}` : ""}
+                {ref.contact ? ` (${ref.contact})` : ""}
+              </p>
+            ))}
+          </section>
+        )}
+      </div>
+    );
+  }
 
   // =========================================================================
   // 1. EMERALD SPLIT (Screenshot 57) — Cream Left + Forest Green Right Ribbons
@@ -924,7 +1158,7 @@ export function CVPreviewSheet({
   // 4. AZURE CORPORATE (Screenshot 64) — Royal Navy Banner + Gold Stars + Blue Rail
   // =========================================================================
   if (template === "azure-corporate") {
-    const deepNavy = isOriginal ? "#0B2B63" : palette.hex;
+    const deepNavy = isOriginal ? "#0B2B63" : darkenHex(palette.hex, 0.62);
     const azure = isOriginal ? "#0070C0" : palette.hex;
 
     return (
@@ -1413,10 +1647,926 @@ export function CVPreviewSheet({
   }
 
   // =========================================================================
+  // 5B. TEAL DIAGONAL & RIBBONS — Warm Ivory Left + Deep Teal Right Ribbons
+  // =========================================================================
+  if (template === "teal-ribbon") {
+    const teal = isOriginal ? "#0F4C5C" : palette.hex;
+    const deepTeal = isOriginal ? "#09303A" : darkenHex(palette.hex, 0.65);
+    const ivory = "#F8F6F2";
+    const gold = "#E6C27A";
+
+    return (
+      <div
+        dir={direction}
+        className="cv-sheet-page cv-sheet-teal urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.16)] border border-slate-200/80 grid grid-cols-[76mm_1fr] overflow-hidden relative"
+      >
+        {/* Left Ivory Rail with Top & Bottom Diagonal Teal Triangles */}
+        <aside
+          className="relative p-7 pt-8 flex flex-col gap-5 text-slate-900 overflow-hidden"
+          style={{ backgroundColor: ivory }}
+        >
+          <div
+            className="absolute top-0 inset-x-0 h-28 pointer-events-none"
+            style={{
+              background:
+                direction === "rtl"
+                  ? `linear-gradient(195deg, ${deepTeal} 50%, transparent 51%)`
+                  : `linear-gradient(165deg, ${deepTeal} 50%, transparent 51%)`,
+            }}
+          />
+
+          {showPhotoSlot && (
+            <div
+              className="relative z-10 mx-auto w-36 h-36 rounded-full border-[4px] p-1 shadow-xl bg-white overflow-hidden shrink-0"
+              style={{ borderColor: gold }}
+            >
+              <CandidatePhoto
+                photoUrl={personal.photoUrl}
+                fullName={personal.fullName}
+                className="w-full h-full rounded-full"
+              />
+            </div>
+          )}
+
+          {summary.trim() && (
+            <section className="relative z-10 space-y-1.5">
+              <h2
+                className="text-[12.5px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                style={{ color: deepTeal, borderColor: teal }}
+              >
+                Career Profile
+              </h2>
+              <p className="text-[10.8px] leading-[1.6] text-slate-700">
+                {summary}
+              </p>
+            </section>
+          )}
+
+          {skills.length > 0 && (
+            <section className="relative z-10 space-y-2">
+              <h2
+                className="text-[12.5px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                style={{ color: deepTeal, borderColor: teal }}
+              >
+                Core Skills
+              </h2>
+              <ul className="space-y-1 text-[10.8px] text-slate-800 list-disc list-inside">
+                {skills.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {languages.length > 0 && (
+            <section className="relative z-10 space-y-1.5">
+              <h2
+                className="text-[12.5px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                style={{ color: deepTeal, borderColor: teal }}
+              >
+                Languages
+              </h2>
+              <p className="text-[10.8px] text-slate-700">
+                {languages.join(" · ")}
+              </p>
+            </section>
+          )}
+
+          <section className="relative z-10 space-y-2 mt-auto pt-2">
+            <h2
+              className="text-[12.5px] font-bold uppercase tracking-wider pb-1 border-b-2"
+              style={{ color: deepTeal, borderColor: teal }}
+            >
+              Contact
+            </h2>
+            <div className="space-y-1.5 text-[10.5px] text-slate-800">
+              {personal.phone && (
+                <p className="flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 shrink-0" style={{ color: teal }} />
+                  <span>{personal.phone}</span>
+                </p>
+              )}
+              {personal.email && (
+                <p className="flex items-center gap-2 break-all">
+                  <Mail className="w-3.5 h-3.5 shrink-0" style={{ color: teal }} />
+                  <span>{personal.email}</span>
+                </p>
+              )}
+              {personal.location && (
+                <p className="flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: teal }} />
+                  <span>{personal.location}</span>
+                </p>
+              )}
+              {personal.website && (
+                <p className="flex items-center gap-2 break-all">
+                  <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: teal }} />
+                  <span>{personal.website}</span>
+                </p>
+              )}
+            </div>
+          </section>
+        </aside>
+
+        {/* Right Deep Teal Panel with Ivory Ribbon Banners */}
+        <main
+          className="p-8 pt-9 text-white flex flex-col gap-5"
+          style={{ backgroundColor: teal }}
+        >
+          <header className="pb-2 border-b border-white/25">
+            <h1
+              className="text-[30px] font-extrabold uppercase tracking-wide text-white leading-tight"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {personal.fullName || "Your Full Name"}
+            </h1>
+            <p className="text-[13px] font-semibold mt-1" style={{ color: gold }}>
+              {personal.jobTitle || "Target Professional Title"}
+            </p>
+          </header>
+
+          {validExp.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-stretch">
+                <div className="flex-1 bg-[#F8F6F2] text-slate-900 px-3.5 py-1.5 flex items-center gap-2 font-bold text-[12.5px] uppercase tracking-wider">
+                  <Briefcase className="w-4 h-4 shrink-0" style={{ color: teal }} />
+                  <span>Work Experience</span>
+                </div>
+                <div className="w-4" style={{ backgroundColor: gold }} />
+              </div>
+              <div className="space-y-3 ps-1">
+                {validExp.map((exp) => (
+                  <div key={exp.id} className="avoid-break space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-[11.5px] font-bold text-white">
+                        {exp.role}
+                      </h3>
+                      <span className="text-[10px] text-white/80 shrink-0 tabular-nums">
+                        {[exp.startDate, exp.current ? "Present" : exp.endDate]
+                          .filter(Boolean)
+                          .join(" – ")}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] font-medium" style={{ color: gold }}>
+                      {[exp.company, exp.location].filter(Boolean).join(" · ")}
+                    </p>
+                    <ul className="space-y-0.5 text-[10.5px] text-white/90 list-disc list-inside">
+                      {exp.bullets
+                        .filter((b) => b.trim())
+                        .map((b, i) => (
+                          <li key={i}>{b}</li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {validEdu.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-stretch">
+                <div className="flex-1 bg-[#F8F6F2] text-slate-900 px-3.5 py-1.5 flex items-center gap-2 font-bold text-[12.5px] uppercase tracking-wider">
+                  <GraduationCap className="w-4 h-4 shrink-0" style={{ color: teal }} />
+                  <span>Education</span>
+                </div>
+                <div className="w-4" style={{ backgroundColor: gold }} />
+              </div>
+              <div className="space-y-2 ps-1">
+                {validEdu.map((edu) => (
+                  <div key={edu.id} className="avoid-break">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-[11.5px] font-bold text-white">
+                        {edu.degree}
+                      </h3>
+                      <span className="text-[10px] text-white/85 tabular-nums shrink-0">
+                        {edu.year}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-white/85">
+                      {[edu.institution, edu.location, edu.details]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(validProjects.length > 0 || validCerts.length > 0) && (
+            <section className="space-y-2.5">
+              <div className="flex items-stretch">
+                <div className="flex-1 bg-[#F8F6F2] text-slate-900 px-3.5 py-1.5 flex items-center gap-2 font-bold text-[12.5px] uppercase tracking-wider">
+                  <Code2 className="w-4 h-4 shrink-0" style={{ color: teal }} />
+                  <span>Projects &amp; Certifications</span>
+                </div>
+                <div className="w-4" style={{ backgroundColor: gold }} />
+              </div>
+              <ul className="space-y-1 text-[10.8px] text-white/95 list-disc list-inside ps-1">
+                {validProjects.map((p) => (
+                  <li key={p.id}>
+                    <span className="font-semibold">{p.name}</span>
+                    {p.subtitle ? ` — ${p.subtitle}` : ""}
+                  </li>
+                ))}
+                {validCerts.map((c) => (
+                  <li key={c.id}>
+                    <span className="font-semibold">{c.name}</span>
+                    {c.issuer ? ` (${c.issuer})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {validHobbies.length > 0 && (
+            <section className="space-y-2 mt-auto">
+              <div className="flex items-stretch">
+                <div className="flex-1 bg-[#F8F6F2] text-slate-900 px-3.5 py-1.5 flex items-center gap-2 font-bold text-[12.5px] uppercase tracking-wider">
+                  <Gamepad2 className="w-4 h-4 shrink-0" style={{ color: teal }} />
+                  <span>Hobbies</span>
+                </div>
+                <div className="w-4" style={{ backgroundColor: gold }} />
+              </div>
+              <p className="text-[11px] text-white/95 ps-1">
+                {validHobbies.join("   ·   ")}
+              </p>
+            </section>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 5C. PLUM & GOLD — Royal Plum Hero Header + Gold Divider + White 2-Col Body
+  // =========================================================================
+  if (template === "plum-banner") {
+    const plum = isOriginal ? "#3B1742" : palette.hex;
+    const gold = "#D4A359";
+
+    return (
+      <div
+        dir={direction}
+        className="cv-sheet-page cv-sheet-plum urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.16)] border border-slate-200/80 flex flex-col overflow-hidden"
+      >
+        {/* Top Royal Plum Hero Banner + Gold Accent Bar */}
+        <header
+          className="px-9 py-7 text-white flex items-center justify-between gap-6 border-b-[6px]"
+          style={{ backgroundColor: plum, borderColor: gold }}
+        >
+          <div className="min-w-0 flex-1">
+            <h1
+              className="text-[31px] font-extrabold uppercase tracking-wide text-white leading-tight"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {personal.fullName || "Your Full Name"}
+            </h1>
+            <p className="text-[13px] font-semibold mt-1" style={{ color: gold }}>
+              {personal.jobTitle || "Target Professional Title"}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10.5px] text-white/90">
+              {personal.phone && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="w-3 h-3" style={{ color: gold }} />
+                  {personal.phone}
+                </span>
+              )}
+              {personal.email && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail className="w-3 h-3" style={{ color: gold }} />
+                  {personal.email}
+                </span>
+              )}
+              {personal.location && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3 h-3" style={{ color: gold }} />
+                  {personal.location}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {showPhotoSlot && (
+            <div
+              className="w-32 h-32 rounded-full border-[4px] overflow-hidden shadow-xl bg-white shrink-0"
+              style={{ borderColor: gold }}
+            >
+              <CandidatePhoto
+                photoUrl={personal.photoUrl}
+                fullName={personal.fullName}
+                className="w-full h-full"
+              />
+            </div>
+          )}
+        </header>
+
+        {/* 2-Column Body */}
+        <div className="flex-1 grid grid-cols-[66mm_1fr] gap-7 p-8">
+          <aside className="space-y-5 bg-[#FAF7FB] rounded-xl p-5 border border-slate-200/70">
+            {summary.trim() && (
+              <section className="space-y-1.5">
+                <h2
+                  className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: gold }}
+                >
+                  About Me
+                </h2>
+                <p className="text-[10.8px] leading-[1.6] text-slate-700">
+                  {summary}
+                </p>
+              </section>
+            )}
+
+            {skills.length > 0 && (
+              <section className="space-y-2">
+                <h2
+                  className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: gold }}
+                >
+                  Key Skills
+                </h2>
+                <ul className="space-y-1 text-[10.8px] text-slate-800 list-disc list-inside">
+                  {skills.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {languages.length > 0 && (
+              <section className="space-y-1.5">
+                <h2
+                  className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: gold }}
+                >
+                  Languages
+                </h2>
+                <p className="text-[10.8px] text-slate-700">
+                  {languages.join(" · ")}
+                </p>
+              </section>
+            )}
+
+            {validHobbies.length > 0 && (
+              <section className="space-y-1.5">
+                <h2
+                  className="text-[12px] font-bold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: gold }}
+                >
+                  Hobbies
+                </h2>
+                <p className="text-[10.8px] text-slate-700">
+                  {validHobbies.join(" · ")}
+                </p>
+              </section>
+            )}
+          </aside>
+
+          <main className="space-y-5">
+            {validExp.length > 0 && (
+              <section className="space-y-3">
+                <h2
+                  className="text-[13px] font-extrabold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: plum }}
+                >
+                  Work Experience
+                </h2>
+                <div className="space-y-3.5">
+                  {validExp.map((exp) => (
+                    <div key={exp.id} className="avoid-break space-y-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-[11.5px] font-bold text-slate-900">
+                          {exp.role}
+                        </h3>
+                        <span className="text-[10px] font-semibold text-slate-600 tabular-nums shrink-0">
+                          {[exp.startDate, exp.current ? "Present" : exp.endDate]
+                            .filter(Boolean)
+                            .join(" – ")}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] font-semibold" style={{ color: plum }}>
+                        {[exp.company, exp.location].filter(Boolean).join(" · ")}
+                      </p>
+                      <ul className="space-y-0.5 text-[10.8px] text-slate-700 list-disc list-inside">
+                        {exp.bullets
+                          .filter((b) => b.trim())
+                          .map((b, i) => (
+                            <li key={i}>{b}</li>
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {validEdu.length > 0 && (
+              <section className="space-y-2.5">
+                <h2
+                  className="text-[13px] font-extrabold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: plum }}
+                >
+                  Education
+                </h2>
+                <div className="space-y-2.5">
+                  {validEdu.map((edu) => (
+                    <div key={edu.id} className="avoid-break">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-[11.5px] font-bold text-slate-900">
+                          {edu.degree}
+                        </h3>
+                        <span className="text-[10px] font-semibold text-slate-600 tabular-nums shrink-0">
+                          {edu.year}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-slate-600">
+                        {[edu.institution, edu.location, edu.details]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {(validProjects.length > 0 || validCerts.length > 0) && (
+              <section className="space-y-2">
+                <h2
+                  className="text-[13px] font-extrabold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: plum }}
+                >
+                  Projects &amp; Credentials
+                </h2>
+                <ul className="space-y-1 text-[10.8px] text-slate-700 list-disc list-inside">
+                  {validProjects.map((p) => (
+                    <li key={p.id}>
+                      <span className="font-bold text-slate-900">{p.name}:</span>{" "}
+                      {p.description}
+                    </li>
+                  ))}
+                  {validCerts.map((c) => (
+                    <li key={c.id}>
+                      <span className="font-bold text-slate-900">{c.name}</span>{" "}
+                      ({c.issuer})
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {validRefs.length > 0 && (
+              <section className="space-y-1.5">
+                <h2
+                  className="text-[13px] font-extrabold uppercase tracking-wider pb-1 border-b-2"
+                  style={{ color: plum, borderColor: plum }}
+                >
+                  Reference
+                </h2>
+                {validRefs.map((ref) => (
+                  <p key={ref.id} className="text-[10.8px] text-slate-700">
+                    <span className="font-bold text-slate-900">{ref.name}</span>
+                    {ref.title ? ` — ${ref.title}` : ""}
+                    {ref.contact ? ` · ${ref.contact}` : ""}
+                  </p>
+                ))}
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 5D. CRIMSON DARK — Charcoal Page + Crimson Ribbon Tabs & Framed Portrait
+  // =========================================================================
+  if (template === "crimson-dark") {
+    const crimson = isOriginal ? "#991B1B" : palette.hex;
+
+    return (
+      <div
+        dir={direction}
+        className="cv-sheet-page cv-sheet-crimson urdu-friendly bg-[#121318] text-white w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.24)] border border-slate-800 flex flex-col overflow-hidden"
+      >
+        <header className="relative pt-7">
+          <div className="px-8 pb-4 flex items-end justify-between gap-6">
+            <div className="min-w-0">
+              <h1
+                className="text-[31px] font-extrabold uppercase tracking-wide text-white leading-none"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                {personal.fullName || "Your Full Name"}
+              </h1>
+              <p className="text-[12px] font-bold uppercase tracking-widest text-rose-200 mt-1.5">
+                {personal.jobTitle || "Your Designation"}
+              </p>
+            </div>
+            {showPhotoSlot && (
+              <div className="relative z-20 w-32 h-36 bg-white p-1 shadow-xl shrink-0 -mb-16 rounded-md">
+                <CandidatePhoto
+                  photoUrl={personal.photoUrl}
+                  fullName={personal.fullName}
+                  className="w-full h-full rounded-[3px]"
+                />
+              </div>
+            )}
+          </div>
+
+          <div
+            className="px-8 py-4 text-white"
+            style={{ backgroundColor: crimson }}
+          >
+            <div className={showPhotoSlot ? "pe-36" : ""}>
+              {summary.trim() && (
+                <p className="text-[11px] leading-[1.55] text-white/95">
+                  {summary}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10.5px] font-semibold text-white">
+                {personal.phone && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="w-3 h-3" /> {personal.phone}
+                  </span>
+                )}
+                {personal.email && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="w-3 h-3" /> {personal.email}
+                  </span>
+                )}
+                {personal.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3 h-3" /> {personal.location}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="px-8 py-7 flex flex-col gap-5">
+          {validExp.length > 0 && (
+            <section className="space-y-3">
+              <div className="border-b-2" style={{ borderColor: crimson }}>
+                <span
+                  className="inline-block px-4 py-1 text-[12px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: crimson }}
+                >
+                  Work Experience
+                </span>
+              </div>
+              <div className="space-y-3">
+                {validExp.map((exp) => (
+                  <div
+                    key={exp.id}
+                    className="avoid-break grid grid-cols-[36mm_1fr] gap-4"
+                  >
+                    <div className="text-[10.5px] text-white/85">
+                      <p className="font-bold uppercase text-white">
+                        {exp.role}
+                      </p>
+                      <p className="text-white/75 tabular-nums">
+                        {[exp.startDate, exp.current ? "Present" : exp.endDate]
+                          .filter(Boolean)
+                          .join(" – ")}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-bold uppercase text-white">
+                        {[exp.company, exp.location].filter(Boolean).join(" · ")}
+                      </p>
+                      <ul className="space-y-0.5 text-[10.5px] text-white/85 leading-[1.55] list-disc list-inside">
+                        {exp.bullets
+                          .filter((b) => b.trim())
+                          .map((b, i) => (
+                            <li key={i}>{b}</li>
+                          ))}
+                      </ul>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {validEdu.length > 0 && (
+            <section className="space-y-3">
+              <div className="border-b-2" style={{ borderColor: crimson }}>
+                <span
+                  className="inline-block px-4 py-1 text-[12px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: crimson }}
+                >
+                  Education
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {validEdu.map((edu) => (
+                  <div
+                    key={edu.id}
+                    className="avoid-break grid grid-cols-[36mm_1fr] gap-4"
+                  >
+                    <div className="text-[10.5px] text-white/85">
+                      <p className="font-bold uppercase text-white">
+                        {edu.institution}
+                      </p>
+                      <p className="text-white/75 tabular-nums">{edu.year}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-white">
+                        {edu.degree}
+                      </p>
+                      {edu.details && (
+                        <p className="text-[10.5px] text-white/80">
+                          {edu.details}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {skills.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="border-b-2" style={{ borderColor: crimson }}>
+                <span
+                  className="inline-block px-4 py-1 text-[12px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: crimson }}
+                >
+                  Key Skills
+                </span>
+              </div>
+              <p className="text-[11px] text-white/90 leading-relaxed">
+                {skills.join("  ·  ")}
+              </p>
+            </section>
+          )}
+
+          {validRefs.length > 0 && (
+            <section className="space-y-2">
+              <div className="border-b-2" style={{ borderColor: crimson }}>
+                <span
+                  className="inline-block px-4 py-1 text-[12px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: crimson }}
+                >
+                  Reference
+                </span>
+              </div>
+              <div className="space-y-1 text-[11px] text-white/90">
+                {validRefs.map((ref) => (
+                  <p key={ref.id}>
+                    <span className="font-bold uppercase text-white">
+                      {ref.name}
+                    </span>
+                    {ref.title ? `, ${ref.title}` : ""}
+                    {ref.contact ? ` · ${ref.contact}` : ""}
+                  </p>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 5E. COBALT WAVE — White Canvas + Cobalt Corner Waves + Soft Blue Pills
+  // =========================================================================
+  if (template === "cobalt-wave") {
+    const cobalt = isOriginal ? "#1D4ED8" : palette.hex;
+    const pillBg = isOriginal ? "#DBEAFE" : palette.softBg;
+
+    return (
+      <div
+        dir={direction}
+        className="cv-sheet-page cv-sheet-cobalt urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] shadow-[0_20px_50px_rgba(15,23,42,0.14)] border border-slate-200/80 relative overflow-hidden flex flex-col p-8 gap-6"
+      >
+        <svg
+          viewBox="0 0 260 200"
+          className="absolute top-0 start-0 w-56 h-44 pointer-events-none"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 0 H210 C180 65, 195 140, 120 155 C60 168, 25 190, 0 200 Z"
+            fill={cobalt}
+          />
+        </svg>
+        <svg
+          viewBox="0 0 180 180"
+          className="absolute top-0 end-0 w-32 h-32 pointer-events-none"
+          aria-hidden="true"
+        >
+          <path d="M180 0 V140 C120 120, 70 80, 40 0 Z" fill={cobalt} />
+        </svg>
+        <svg
+          viewBox="0 0 200 160"
+          className="absolute bottom-0 end-0 w-44 h-36 pointer-events-none"
+          aria-hidden="true"
+        >
+          <path d="M200 160 H10 C40 90, 120 65, 200 10 Z" fill={cobalt} />
+        </svg>
+
+        <header className="relative z-10 flex items-center gap-6 pt-2">
+          {showPhotoSlot && (
+            <div className="w-36 h-36 rounded-full border-4 border-white shadow-xl overflow-hidden bg-white shrink-0">
+              <CandidatePhoto
+                photoUrl={personal.photoUrl}
+                fullName={personal.fullName}
+                className="w-full h-full"
+              />
+            </div>
+          )}
+
+          <div
+            className="flex-1 rounded-2xl p-5 shadow-sm border"
+            style={{ backgroundColor: pillBg, borderColor: cobalt }}
+          >
+            <h1
+              className="text-[26px] font-extrabold uppercase tracking-tight leading-tight"
+              style={{ fontFamily: "var(--font-display)", color: cobalt }}
+            >
+              {personal.fullName || "Your Full Name"}
+            </h1>
+            <p className="text-[12px] font-semibold text-slate-800 mt-0.5">
+              {personal.jobTitle || "Target Professional Title"}
+            </p>
+            <div className="mt-3 pt-2.5 border-t border-slate-300/70 space-y-1 text-[10.5px] text-slate-800">
+              {personal.phone && (
+                <p className="flex items-center gap-1.5">
+                  <Phone className="w-3 h-3 shrink-0" style={{ color: cobalt }} />
+                  {personal.phone}
+                </p>
+              )}
+              {personal.email && (
+                <p className="flex items-center gap-1.5 break-all">
+                  <Mail className="w-3 h-3 shrink-0" style={{ color: cobalt }} />
+                  {personal.email}
+                </p>
+              )}
+              {personal.location && (
+                <p className="flex items-center gap-1.5">
+                  <MapPin className="w-3 h-3 shrink-0" style={{ color: cobalt }} />
+                  {personal.location}
+                </p>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <div className="relative z-10 grid grid-cols-[62mm_1fr] gap-7 flex-1">
+          <aside className="space-y-5">
+            {skills.length > 0 && (
+              <section className="space-y-2.5">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Personal Skills</span>
+                </div>
+                <ul className="space-y-1 text-[11px] text-slate-800 list-disc list-inside ps-1">
+                  {skills.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {validHobbies.length > 0 && (
+              <section className="space-y-2.5">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  <span>HOBBIES</span>
+                </div>
+                <ul className="space-y-1 text-[11px] text-slate-800 list-disc list-inside ps-1">
+                  {validHobbies.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {languages.length > 0 && (
+              <section className="space-y-2.5">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <Languages className="w-3.5 h-3.5" />
+                  <span>Languages</span>
+                </div>
+                <ul className="space-y-1 text-[11px] text-slate-800 list-disc list-inside ps-1">
+                  {languages.map((l, i) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </aside>
+
+          <main className="space-y-5">
+            {summary.trim() && (
+              <section className="space-y-2">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Career Objective</span>
+                </div>
+                <p className="text-[11px] leading-[1.6] text-slate-700">
+                  {summary}
+                </p>
+              </section>
+            )}
+
+            {validEdu.length > 0 && (
+              <section className="space-y-2.5">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>Education</span>
+                </div>
+                <div className="space-y-2.5">
+                  {validEdu.map((edu) => (
+                    <div key={edu.id} className="avoid-break">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-[11.5px] font-bold text-slate-900">
+                          {edu.degree}
+                        </h3>
+                        <span className="text-[10.5px] font-semibold text-slate-600 tabular-nums shrink-0">
+                          {edu.year}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-slate-600">
+                        {[edu.institution, edu.location, edu.details]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {validExp.length > 0 && (
+              <section className="space-y-2.5">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-bold text-[12px] text-white"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>Experience</span>
+                </div>
+                <div className="space-y-3">
+                  {validExp.map((exp) => (
+                    <div key={exp.id} className="avoid-break space-y-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-[11.5px] font-bold text-slate-900">
+                          {exp.role} · {exp.company}
+                        </h3>
+                        <span className="text-[10.5px] text-slate-600 tabular-nums shrink-0">
+                          {[exp.startDate, exp.current ? "Present" : exp.endDate]
+                            .filter(Boolean)
+                            .join(" – ")}
+                        </span>
+                      </div>
+                      <ul className="space-y-0.5 text-[10.5px] text-slate-700 list-disc list-inside">
+                        {exp.bullets
+                          .filter((b) => b.trim())
+                          .map((b, i) => (
+                            <li key={i}>{b}</li>
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // 6. ROYAL BIODATA (Screenshot 60) — Royal Maroon & Gold Ornamental Card
   // =========================================================================
   if (template === "royal-biodata") {
-    const maroon = isOriginal ? "#5B0B13" : palette.hex;
+    const maroon = isOriginal
+      ? "#5B0B13"
+      : accent === "gold"
+        ? "#453211"
+        : palette.hex;
     const gold = "#E8C37A";
     const highestDegree =
       validEdu.length > 0

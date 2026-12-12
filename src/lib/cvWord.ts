@@ -64,6 +64,27 @@ function stripHash(hex: string): string {
   return hex.replace(/^#/, "").toUpperCase();
 }
 
+function darkenWordHex(hex: string, factor = 0.65): string {
+  const clean = stripHash(hex);
+  if (clean.length !== 6) return clean;
+  const r = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) * factor))
+  );
+  const g = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) * factor))
+  );
+  const b = Math.max(
+    0,
+    Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) * factor))
+  );
+  return [r, g, b]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
 function getInitials(fullName: string): string {
   const initials = (fullName || "CV")
     .trim()
@@ -718,9 +739,401 @@ export async function buildCVWordDocument(
   let children: Array<Paragraph | Table> = [];
 
   // =========================================================================
+  // 0. SIMPLE CLEAN — Crisp Classic White Single-Column CV (Optional Photo)
+  // =========================================================================
+  if (template === "simple-classic") {
+    const ink = isOriginal ? "0F172A" : paletteHex;
+    const bodyW = A4_WIDTH_TWIPS - 1720;
+    const wordImg =
+      showPhoto && personal.photoUrl
+        ? await loadImageForWord(personal.photoUrl, "rect-white")
+        : null;
+
+    const contactLine = [
+      personal.phone,
+      personal.email,
+      personal.location,
+      personal.linkedin,
+      personal.website,
+      ...extraSocialItems,
+    ]
+      .filter(Boolean)
+      .join("   ·   ");
+
+    const photoCellW = showPhoto ? 2100 : 0;
+    const infoCellW = bodyW - photoCellW;
+
+    const headerInfoParagraphs: Paragraph[] = [
+      new Paragraph({
+        bidirectional: isRtl || undefined,
+        alignment: align,
+        spacing: { before: 0, after: 40 },
+        children: [
+          makeRun(personal.fullName || "Your Full Name", {
+            bold: true,
+            size: 48,
+            color: ink,
+            isRtl,
+          }),
+        ],
+      }),
+      ...(personal.jobTitle
+        ? [
+            new Paragraph({
+              bidirectional: isRtl || undefined,
+              alignment: align,
+              spacing: { before: 0, after: 70 },
+              children: [
+                makeRun(personal.jobTitle, {
+                  bold: true,
+                  size: 22,
+                  color: "334155",
+                  isRtl,
+                }),
+              ],
+            }),
+          ]
+        : []),
+      ...(contactLine
+        ? [
+            new Paragraph({
+              bidirectional: isRtl || undefined,
+              alignment: align,
+              spacing: { before: 20, after: 0, line: 240 },
+              children: [
+                makeRun(contactLine, {
+                  size: 18,
+                  color: "475569",
+                  isRtl,
+                }),
+              ],
+            }),
+          ]
+        : []),
+    ];
+
+    const simpleNodes: Array<Paragraph | Table> = [
+      new Table({
+        width: { size: bodyW, type: WidthType.DXA },
+        columnWidths: showPhoto
+          ? isRtl
+            ? [photoCellW, infoCellW]
+            : [infoCellW, photoCellW]
+          : [bodyW],
+        layout: TableLayoutType.FIXED,
+        borders: {
+          ...NO_TABLE_BORDERS,
+          bottom: { style: BorderStyle.SINGLE, size: 16, color: ink },
+        },
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: showPhoto
+              ? (() => {
+                  const infoCell = new TableCell({
+                    width: { size: infoCellW, type: WidthType.DXA },
+                    verticalAlign: VerticalAlignTable.TOP,
+                    margins: { top: 0, bottom: 180, left: 0, right: 160 },
+                    borders: NO_CELL_BORDERS,
+                    children: headerInfoParagraphs,
+                  });
+                  const picCell = new TableCell({
+                    width: { size: photoCellW, type: WidthType.DXA },
+                    verticalAlign: VerticalAlignTable.TOP,
+                    margins: { top: 0, bottom: 180, left: 100, right: 0 },
+                    borders: NO_CELL_BORDERS,
+                    children: makePhotoOrAvatarBlock(wordImg, personal.fullName, {
+                      widthPx: 98,
+                      heightPx: 118,
+                      align: isRtl ? AlignmentType.LEFT : AlignmentType.RIGHT,
+                      badgeFillHex: ink,
+                      badgeTextHex: "FFFFFF",
+                    }),
+                  });
+                  return isRtl ? [picCell, infoCell] : [infoCell, picCell];
+                })()
+              : [
+                  new TableCell({
+                    width: { size: bodyW, type: WidthType.DXA },
+                    verticalAlign: VerticalAlignTable.TOP,
+                    margins: { top: 0, bottom: 180, left: 0, right: 0 },
+                    borders: NO_CELL_BORDERS,
+                    children: headerInfoParagraphs,
+                  }),
+                ],
+          }),
+        ],
+      }),
+    ];
+
+    const addSimpleSectionHeading = (title: string) => {
+      simpleNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          keepNext: true,
+          spacing: { before: 190, after: 65 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 6, color: "CBD5E1" },
+          },
+          children: [
+            makeRun(title.toUpperCase(), {
+              bold: true,
+              size: 20,
+              color: ink,
+              isRtl,
+            }),
+          ],
+        })
+      );
+    };
+
+    if (summary.trim()) {
+      addSimpleSectionHeading("Professional Summary");
+      simpleNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 20, after: 70, line: 264 },
+          children: [
+            makeRun(summary.trim(), { size: 19, color: "334155", isRtl }),
+          ],
+        })
+      );
+    }
+
+    if (validExp.length > 0) {
+      addSimpleSectionHeading("Work Experience");
+      for (const exp of validExp) {
+        simpleNodes.push(
+          ...makeExpList(exp, bodyW, isRtl, {
+            title: "0F172A",
+            meta: "475569",
+            body: "334155",
+          })
+        );
+      }
+    }
+
+    if (validEdu.length > 0) {
+      addSimpleSectionHeading("Education");
+      for (const edu of validEdu) {
+        simpleNodes.push(
+          ...makeEduList(edu, bodyW, isRtl, {
+            title: "0F172A",
+            meta: "475569",
+          })
+        );
+      }
+    }
+
+    if (skills.length > 0 || languages.length > 0) {
+      addSimpleSectionHeading("Skills & Languages");
+      if (skills.length > 0) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 20, after: 40, line: 256 },
+            children: [
+              makeRun("Skills: ", {
+                bold: true,
+                size: 19,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(skills.join(" · "), {
+                size: 19,
+                color: "334155",
+                isRtl,
+              }),
+            ],
+          })
+        );
+      }
+      if (languages.length > 0) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 10, after: 40 },
+            children: [
+              makeRun("Languages: ", {
+                bold: true,
+                size: 19,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(languages.join(" · "), {
+                size: 19,
+                color: "334155",
+                isRtl,
+              }),
+            ],
+          })
+        );
+      }
+    }
+
+    if (
+      validProjects.length > 0 ||
+      validCerts.length > 0 ||
+      validAwards.length > 0
+    ) {
+      addSimpleSectionHeading("Projects, Certifications & Awards");
+      for (const p of validProjects) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 20, after: 25 },
+            children: [
+              makeRun(p.name, { bold: true, size: 19, color: "0F172A", isRtl }),
+              ...(p.description
+                ? [
+                    makeRun(` — ${p.description}`, {
+                      size: 19,
+                      color: "334155",
+                      isRtl,
+                    }),
+                  ]
+                : []),
+            ],
+          })
+        );
+      }
+      for (const c of validCerts) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 20, after: 25 },
+            children: [
+              makeRun(c.name, { bold: true, size: 19, color: "0F172A", isRtl }),
+              ...(c.issuer
+                ? [
+                    makeRun(` (${c.issuer})`, {
+                      size: 18,
+                      color: "475569",
+                      isRtl,
+                    }),
+                  ]
+                : []),
+              ...(c.year
+                ? [
+                    makeRun(` · ${c.year}`, {
+                      size: 18,
+                      color: "475569",
+                      isRtl,
+                    }),
+                  ]
+                : []),
+            ],
+          })
+        );
+      }
+      for (const a of validAwards) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 20, after: 25 },
+            children: [
+              makeRun(a.title, { bold: true, size: 19, color: "0F172A", isRtl }),
+              ...(a.issuer
+                ? [
+                    makeRun(` — ${a.issuer}`, {
+                      size: 18,
+                      color: "475569",
+                      isRtl,
+                    }),
+                  ]
+                : []),
+            ],
+          })
+        );
+      }
+    }
+
+    if (validHobbies.length > 0 || validRefs.length > 0) {
+      addSimpleSectionHeading("Additional Details");
+      if (validHobbies.length > 0) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 20, after: 35 },
+            children: [
+              makeRun("Hobbies: ", {
+                bold: true,
+                size: 19,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(validHobbies.join(", "), {
+                size: 19,
+                color: "334155",
+                isRtl,
+              }),
+            ],
+          })
+        );
+      }
+      for (const ref of validRefs) {
+        simpleNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 15, after: 25 },
+            children: [
+              makeRun(`Reference — ${ref.name}`, {
+                bold: true,
+                size: 19,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(
+                `${ref.title ? `, ${ref.title}` : ""}${
+                  ref.contact ? ` (${ref.contact})` : ""
+                }`,
+                { size: 18, color: "334155", isRtl }
+              ),
+            ],
+          })
+        );
+      }
+    }
+
+    children = [
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: [A4_WIDTH_TWIPS],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+                shading: { type: ShadingType.CLEAR, fill: "FFFFFF", color: "auto" },
+                margins: { top: 680, bottom: 720, left: 860, right: 860 },
+                borders: NO_CELL_BORDERS,
+                children: simpleNodes,
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+  }
+
+  // =========================================================================
   // 1. EMERALD SPLIT (Screenshot 57)
   // =========================================================================
-  if (template === "emerald-split") {
+  else if (template === "emerald-split") {
     const emerald = isOriginal ? "164A15" : paletteHex;
     const cream = "F2EFEA";
     const wordImg =
@@ -2020,7 +2433,7 @@ export async function buildCVWordDocument(
   // 4. AZURE CORPORATE (Screenshot 64)
   // =========================================================================
   else if (template === "azure-corporate") {
-    const deepNavy = isOriginal ? "0B2B63" : paletteHex;
+    const deepNavy = isOriginal ? "0B2B63" : darkenWordHex(paletteHex, 0.62);
     const azure = isOriginal ? "0070C0" : paletteHex;
     const wordImg =
       showPhoto && personal.photoUrl
@@ -2639,10 +3052,1480 @@ export async function buildCVWordDocument(
   }
 
   // =========================================================================
+  // 5B. TEAL DIAGONAL & RIBBONS — Warm Ivory Left + Deep Teal Right Ribbons
+  // =========================================================================
+  else if (template === "teal-ribbon") {
+    const teal = isOriginal ? "0F4C5C" : paletteHex;
+    const deepTeal = isOriginal ? "09303A" : darkenWordHex(paletteHex, 0.65);
+    const ivory = "F8F6F2";
+    const gold = "E6C27A";
+
+    const wordImg =
+      showPhoto && personal.photoUrl
+        ? await loadImageForWord(personal.photoUrl, "circle-gold", gold)
+        : null;
+
+    const leftW = 4350;
+    const rightW = A4_WIDTH_TWIPS - leftW;
+    const rightInnerW = rightW - 720;
+
+    const topDiagBanner = await drawCanvasBannerPng(300, 48, (ctx, w, h) => {
+      ctx.fillStyle = `#${ivory}`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = `#${deepTeal}`;
+      ctx.beginPath();
+      if (isRtl) {
+        ctx.moveTo(0, h * 0.42);
+        ctx.lineTo(w, 0);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, 0);
+      } else {
+        ctx.moveTo(0, 0);
+        ctx.lineTo(w, 0);
+        ctx.lineTo(w, h * 0.42);
+        ctx.lineTo(0, h);
+      }
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    const leftNodes: Array<Paragraph | Table> = [];
+    if (topDiagBanner) {
+      leftNodes.push(
+        new Paragraph({
+          spacing: { before: 0, after: 100 },
+          children: [
+            new ImageRun({
+              type: "png",
+              data: topDiagBanner,
+              transformation: { width: 250, height: 40 },
+            }),
+          ],
+        })
+      );
+    }
+
+    if (showPhoto) {
+      leftNodes.push(
+        ...makePhotoOrAvatarBlock(wordImg, personal.fullName, {
+          widthPx: 132,
+          heightPx: 132,
+          align: AlignmentType.CENTER,
+          badgeFillHex: teal,
+          badgeTextHex: "FFFFFF",
+          badgeBorderHex: gold,
+        }),
+        new Paragraph({ spacing: { before: 0, after: 150 }, children: [] })
+      );
+    }
+
+    const addIvoryHeading = (title: string) => {
+      leftNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          keepNext: true,
+          spacing: { before: 120, after: 55 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 10, color: teal },
+          },
+          children: [
+            makeRun(title.toUpperCase(), {
+              bold: true,
+              size: 21,
+              color: deepTeal,
+              isRtl,
+            }),
+          ],
+        })
+      );
+    };
+
+    if (summary.trim()) {
+      addIvoryHeading("Career Profile");
+      leftNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 20, after: 110, line: 256 },
+          children: [
+            makeRun(summary.trim(), { size: 19, color: "334155", isRtl }),
+          ],
+        })
+      );
+    }
+
+    if (skills.length > 0) {
+      addIvoryHeading("Core Skills");
+      for (const s of skills) {
+        leftNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 10, after: 24 },
+            children: [makeRun(s, { size: 19, color: "1E293B", isRtl })],
+          })
+        );
+      }
+    }
+
+    if (languages.length > 0) {
+      addIvoryHeading("Languages");
+      leftNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 15, after: 90 },
+          children: [
+            makeRun(languages.join(" · "), {
+              size: 19,
+              color: "334155",
+              isRtl,
+            }),
+          ],
+        })
+      );
+    }
+
+    addIvoryHeading("Contact");
+    const tealContacts = [
+      personal.phone ? `Phone: ${personal.phone}` : "",
+      personal.email ? `Email: ${personal.email}` : "",
+      personal.location ? `Address: ${personal.location}` : "",
+      personal.website || personal.linkedin
+        ? [personal.website, personal.linkedin].filter(Boolean).join(" · ")
+        : "",
+      ...extraSocialItems,
+    ].filter(Boolean);
+    for (const c of tealContacts) {
+      leftNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 12, after: 30 },
+          children: [makeRun(c, { size: 18, color: "1E293B", isRtl })],
+        })
+      );
+    }
+
+    const rightNodes: Array<Paragraph | Table> = [
+      new Paragraph({
+        bidirectional: isRtl || undefined,
+        alignment: align,
+        spacing: { before: 180, after: 30 },
+        children: [
+          makeRun((personal.fullName || "Your Full Name").toUpperCase(), {
+            bold: true,
+            size: 48,
+            color: "FFFFFF",
+            isRtl,
+          }),
+        ],
+      }),
+      new Paragraph({
+        bidirectional: isRtl || undefined,
+        alignment: align,
+        spacing: { before: 0, after: 180 },
+        border: {
+          bottom: { style: BorderStyle.SINGLE, size: 6, color: "94A3B8" },
+        },
+        children: [
+          makeRun(personal.jobTitle || "Target Professional Title", {
+            bold: true,
+            size: 22,
+            color: gold,
+            isRtl,
+          }),
+        ],
+      }),
+    ];
+
+    if (validExp.length > 0) {
+      rightNodes.push(
+        makeRibbonBanner(
+          "Work Experience",
+          rightInnerW,
+          ivory,
+          "0F172A",
+          gold,
+          isRtl
+        ),
+        new Paragraph({ spacing: { before: 0, after: 40 }, children: [] })
+      );
+      for (const exp of validExp) {
+        rightNodes.push(
+          ...makeExpList(exp, rightInnerW, isRtl, {
+            title: "FFFFFF",
+            meta: gold,
+            body: "F8FAFC",
+          })
+        );
+      }
+      rightNodes.push(
+        new Paragraph({ spacing: { before: 0, after: 130 }, children: [] })
+      );
+    }
+
+    if (validEdu.length > 0) {
+      rightNodes.push(
+        makeRibbonBanner("Education", rightInnerW, ivory, "0F172A", gold, isRtl),
+        new Paragraph({ spacing: { before: 0, after: 40 }, children: [] })
+      );
+      for (const edu of validEdu) {
+        rightNodes.push(
+          ...makeEduList(edu, rightInnerW, isRtl, {
+            title: "FFFFFF",
+            meta: "E2E8F0",
+          })
+        );
+      }
+      rightNodes.push(
+        new Paragraph({ spacing: { before: 0, after: 130 }, children: [] })
+      );
+    }
+
+    if (validProjects.length > 0 || validCerts.length > 0) {
+      rightNodes.push(
+        makeRibbonBanner(
+          "Projects & Certifications",
+          rightInnerW,
+          ivory,
+          "0F172A",
+          gold,
+          isRtl
+        ),
+        new Paragraph({ spacing: { before: 0, after: 30 }, children: [] })
+      );
+      for (const p of validProjects) {
+        rightNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 25, after: 25 },
+            children: [
+              makeRun(p.name, { bold: true, size: 19, color: "FFFFFF", isRtl }),
+              ...(p.subtitle
+                ? [makeRun(` — ${p.subtitle}`, { size: 18, color: "E2E8F0", isRtl })]
+                : []),
+            ],
+          })
+        );
+      }
+      for (const c of validCerts) {
+        rightNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 25, after: 25 },
+            children: [
+              makeRun(c.name, { bold: true, size: 19, color: "FFFFFF", isRtl }),
+              ...(c.issuer
+                ? [makeRun(` (${c.issuer})`, { size: 18, color: "E2E8F0", isRtl })]
+                : []),
+            ],
+          })
+        );
+      }
+      rightNodes.push(
+        new Paragraph({ spacing: { before: 0, after: 120 }, children: [] })
+      );
+    }
+
+    if (validHobbies.length > 0) {
+      rightNodes.push(
+        makeRibbonBanner("Hobbies", rightInnerW, ivory, "0F172A", gold, isRtl),
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 70, after: 40 },
+          children: [
+            makeRun(validHobbies.join("   ·   "), {
+              size: 19,
+              color: "FFFFFF",
+              isRtl,
+            }),
+          ],
+        })
+      );
+    }
+
+    const leftCell = new TableCell({
+      width: { size: leftW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.TOP,
+      shading: { type: ShadingType.CLEAR, fill: ivory, color: "auto" },
+      margins: { top: 220, bottom: 360, left: 300, right: 300 },
+      borders: NO_CELL_BORDERS,
+      children: leftNodes,
+    });
+    const rightCell = new TableCell({
+      width: { size: rightW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.TOP,
+      shading: { type: ShadingType.CLEAR, fill: teal, color: "auto" },
+      margins: { top: 300, bottom: 360, left: 360, right: 360 },
+      borders: NO_CELL_BORDERS,
+      children: rightNodes,
+    });
+
+    children = [
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: isRtl ? [rightW, leftW] : [leftW, rightW],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            height: { value: A4_HEIGHT_TWIPS, rule: "atLeast" },
+            children: isRtl ? [rightCell, leftCell] : [leftCell, rightCell],
+          }),
+        ],
+      }),
+    ];
+  }
+
+  // =========================================================================
+  // 5C. PLUM & GOLD — Royal Plum Hero Header + Gold Bar + Soft 2-Col Body
+  // =========================================================================
+  else if (template === "plum-banner") {
+    const plum = isOriginal ? "3B1742" : paletteHex;
+    const gold = "D4A359";
+    const softRailBg = isOriginal
+      ? "FAF7FB"
+      : stripHash(ACCENT_COLORS[options.accent].softBg);
+    const wordImg =
+      showPhoto && personal.photoUrl
+        ? await loadImageForWord(personal.photoUrl, "circle-gold", gold)
+        : null;
+
+    const heroPhotoW = showPhoto ? 2400 : 0;
+    const heroTextW = A4_WIDTH_TWIPS - heroPhotoW;
+    const contactLine = [personal.phone, personal.email, personal.location]
+      .filter(Boolean)
+      .join("   ·   ");
+
+    const heroTextCell = new TableCell({
+      width: { size: heroTextW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.CENTER,
+      shading: { type: ShadingType.CLEAR, fill: plum, color: "auto" },
+      margins: { top: 280, bottom: 260, left: 560, right: 260 },
+      borders: NO_CELL_BORDERS,
+      children: [
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 0, after: 30 },
+          children: [
+            makeRun((personal.fullName || "Your Full Name").toUpperCase(), {
+              bold: true,
+              size: 48,
+              color: "FFFFFF",
+              isRtl,
+            }),
+          ],
+        }),
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 0, after: 80 },
+          children: [
+            makeRun(personal.jobTitle || "Target Professional Title", {
+              bold: true,
+              size: 22,
+              color: gold,
+              isRtl,
+            }),
+          ],
+        }),
+        ...(contactLine
+          ? [
+              new Paragraph({
+                bidirectional: isRtl || undefined,
+                alignment: align,
+                spacing: { before: 20, after: 0 },
+                children: [
+                  makeRun(contactLine, {
+                    size: 18,
+                    color: "F8FAFC",
+                    isRtl,
+                  }),
+                ],
+              }),
+            ]
+          : []),
+      ],
+    });
+
+    const heroRowCells: TableCell[] = showPhoto
+      ? (() => {
+          const heroPhotoCell = new TableCell({
+            width: { size: heroPhotoW, type: WidthType.DXA },
+            verticalAlign: VerticalAlignTable.CENTER,
+            shading: { type: ShadingType.CLEAR, fill: plum, color: "auto" },
+            margins: { top: 200, bottom: 200, left: 120, right: 480 },
+            borders: NO_CELL_BORDERS,
+            children: makePhotoOrAvatarBlock(wordImg, personal.fullName, {
+              widthPx: 122,
+              heightPx: 122,
+              align: isRtl ? AlignmentType.LEFT : AlignmentType.RIGHT,
+              badgeFillHex: plum,
+              badgeTextHex: gold,
+              badgeBorderHex: gold,
+            }),
+          });
+          return isRtl
+            ? [heroPhotoCell, heroTextCell]
+            : [heroTextCell, heroPhotoCell];
+        })()
+      : [heroTextCell];
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: showPhoto
+          ? isRtl
+            ? [heroPhotoW, heroTextW]
+            : [heroTextW, heroPhotoW]
+          : [A4_WIDTH_TWIPS],
+        layout: TableLayoutType.FIXED,
+        borders: {
+          ...NO_TABLE_BORDERS,
+          bottom: { style: BorderStyle.SINGLE, size: 36, color: gold },
+        },
+        rows: [new TableRow({ cantSplit: true, children: heroRowCells })],
+      })
+    );
+
+    const railW = 3900;
+    const gapW = 360;
+    const mainW = A4_WIDTH_TWIPS - 1040 - railW - gapW;
+
+    const railNodes: Paragraph[] = [];
+    const addRailHeading = (title: string) => {
+      railNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          keepNext: true,
+          spacing: { before: 120, after: 55 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 10, color: gold },
+          },
+          children: [
+            makeRun(title.toUpperCase(), {
+              bold: true,
+              size: 20,
+              color: plum,
+              isRtl,
+            }),
+          ],
+        })
+      );
+    };
+
+    if (summary.trim()) {
+      addRailHeading("About Me");
+      railNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 20, after: 90, line: 256 },
+          children: [
+            makeRun(summary.trim(), { size: 18, color: "334155", isRtl }),
+          ],
+        })
+      );
+    }
+
+    if (skills.length > 0) {
+      addRailHeading("Key Skills");
+      for (const s of skills) {
+        railNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 10, after: 22 },
+            children: [makeRun(s, { size: 18, color: "1E293B", isRtl })],
+          })
+        );
+      }
+    }
+
+    if (languages.length > 0) {
+      addRailHeading("Languages");
+      railNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 15, after: 70 },
+          children: [
+            makeRun(languages.join(" · "), {
+              size: 18,
+              color: "334155",
+              isRtl,
+            }),
+          ],
+        })
+      );
+    }
+
+    if (validHobbies.length > 0) {
+      addRailHeading("Hobbies");
+      railNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          spacing: { before: 15, after: 60 },
+          children: [
+            makeRun(validHobbies.join(" · "), {
+              size: 18,
+              color: "334155",
+              isRtl,
+            }),
+          ],
+        })
+      );
+    }
+
+    const mainNodes: Paragraph[] = [];
+    const addMainHeading = (title: string) => {
+      mainNodes.push(
+        new Paragraph({
+          bidirectional: isRtl || undefined,
+          alignment: align,
+          keepNext: true,
+          spacing: { before: 140, after: 60 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 12, color: plum },
+          },
+          children: [
+            makeRun(title.toUpperCase(), {
+              bold: true,
+              size: 21,
+              color: plum,
+              isRtl,
+            }),
+          ],
+        })
+      );
+    };
+
+    if (validExp.length > 0) {
+      addMainHeading("Work Experience");
+      for (const exp of validExp) {
+        mainNodes.push(
+          ...makeExpList(exp, mainW - 120, isRtl, {
+            title: "0F172A",
+            meta: plum,
+            body: "334155",
+          })
+        );
+      }
+    }
+
+    if (validEdu.length > 0) {
+      addMainHeading("Education");
+      for (const edu of validEdu) {
+        mainNodes.push(
+          ...makeEduList(edu, mainW - 120, isRtl, {
+            title: "0F172A",
+            meta: "475569",
+          })
+        );
+      }
+    }
+
+    if (validProjects.length > 0 || validCerts.length > 0) {
+      addMainHeading("Projects & Credentials");
+      for (const p of validProjects) {
+        mainNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 20, after: 25 },
+            children: [
+              makeRun(`${p.name}: `, {
+                bold: true,
+                size: 18,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(p.description, { size: 18, color: "334155", isRtl }),
+            ],
+          })
+        );
+      }
+      for (const c of validCerts) {
+        mainNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            bullet: { level: 0 },
+            spacing: { before: 20, after: 25 },
+            children: [
+              makeRun(c.name, {
+                bold: true,
+                size: 18,
+                color: "0F172A",
+                isRtl,
+              }),
+              ...(c.issuer
+                ? [makeRun(` (${c.issuer})`, { size: 18, color: "475569", isRtl })]
+                : []),
+            ],
+          })
+        );
+      }
+    }
+
+    if (validRefs.length > 0) {
+      addMainHeading("Reference");
+      for (const ref of validRefs) {
+        mainNodes.push(
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 30, after: 25 },
+            children: [
+              makeRun(ref.name, {
+                bold: true,
+                size: 18,
+                color: "0F172A",
+                isRtl,
+              }),
+              makeRun(
+                `${ref.title ? ` — ${ref.title}` : ""}${
+                  ref.contact ? ` · ${ref.contact}` : ""
+                }`,
+                { size: 18, color: "334155", isRtl }
+              ),
+            ],
+          })
+        );
+      }
+    }
+
+    const railCell = new TableCell({
+      width: { size: railW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.TOP,
+      shading: { type: ShadingType.CLEAR, fill: softRailBg, color: "auto" },
+      margins: { top: 200, bottom: 240, left: 240, right: 240 },
+      borders: {
+        top: { style: BorderStyle.SINGLE, size: 4, color: "E2E8F0" },
+        bottom: { style: BorderStyle.SINGLE, size: 4, color: "E2E8F0" },
+        left: { style: BorderStyle.SINGLE, size: 4, color: "E2E8F0" },
+        right: { style: BorderStyle.SINGLE, size: 4, color: "E2E8F0" },
+      },
+      children: railNodes.length ? railNodes : [new Paragraph({ children: [] })],
+    });
+
+    const spacerCell = new TableCell({
+      width: { size: gapW, type: WidthType.DXA },
+      borders: NO_CELL_BORDERS,
+      children: [new Paragraph({ children: [] })],
+    });
+
+    const mainCell = new TableCell({
+      width: { size: mainW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.TOP,
+      margins: { top: 60, bottom: 240, left: 0, right: 0 },
+      borders: NO_CELL_BORDERS,
+      children: mainNodes.length ? mainNodes : [new Paragraph({ children: [] })],
+    });
+
+    const marginCell = () =>
+      new TableCell({
+        width: { size: 520, type: WidthType.DXA },
+        borders: NO_CELL_BORDERS,
+        children: [new Paragraph({ children: [] })],
+      });
+
+    children.push(
+      new Paragraph({ spacing: { before: 0, after: 180 }, children: [] }),
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: isRtl
+          ? [520, mainW, gapW, railW, 520]
+          : [520, railW, gapW, mainW, 520],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            height: { value: 12600, rule: "atLeast" },
+            children: isRtl
+              ? [marginCell(), mainCell, spacerCell, railCell, marginCell()]
+              : [marginCell(), railCell, spacerCell, mainCell, marginCell()],
+          }),
+        ],
+      })
+    );
+  }
+
+  // =========================================================================
+  // 5D. CRIMSON DARK — Charcoal Page + Crimson Ribbon Tabs & Framed Portrait
+  // =========================================================================
+  else if (template === "crimson-dark") {
+    const crimson = isOriginal ? "991B1B" : paletteHex;
+    const darkCanvas = "121318";
+    pageBgHex = darkCanvas;
+    const wordImg =
+      showPhoto && personal.photoUrl
+        ? await loadImageForWord(personal.photoUrl, "rect-white")
+        : null;
+
+    const photoW = 2400;
+    const textW = A4_WIDTH_TWIPS - photoW;
+
+    const headerTextParagraphs: Paragraph[] = [
+      new Paragraph({
+        bidirectional: isRtl || undefined,
+        alignment: align,
+        spacing: { before: 0, after: 30 },
+        children: [
+          makeRun((personal.fullName || "Your Full Name").toUpperCase(), {
+            bold: true,
+            size: 52,
+            color: "FFFFFF",
+            isRtl,
+          }),
+        ],
+      }),
+      new Paragraph({
+        bidirectional: isRtl || undefined,
+        alignment: align,
+        spacing: { before: 0, after: 0 },
+        children: [
+          makeRun((personal.jobTitle || "Your Designation").toUpperCase(), {
+            bold: true,
+            size: 20,
+            color: "FECDD3",
+            isRtl,
+          }),
+        ],
+      }),
+    ];
+
+    const headerTextCell = new TableCell({
+      width: { size: showPhoto ? textW : A4_WIDTH_TWIPS, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.BOTTOM,
+      shading: { type: ShadingType.CLEAR, fill: darkCanvas, color: "auto" },
+      margins: { top: 320, bottom: 180, left: 560, right: 200 },
+      borders: NO_CELL_BORDERS,
+      children: headerTextParagraphs,
+    });
+
+    const headerCells: TableCell[] = showPhoto
+      ? (() => {
+          const picCell = new TableCell({
+            width: { size: photoW, type: WidthType.DXA },
+            verticalAlign: VerticalAlignTable.CENTER,
+            shading: {
+              type: ShadingType.CLEAR,
+              fill: darkCanvas,
+              color: "auto",
+            },
+            margins: { top: 240, bottom: 120, left: 120, right: 480 },
+            borders: NO_CELL_BORDERS,
+            children: makePhotoOrAvatarBlock(wordImg, personal.fullName, {
+              widthPx: 122,
+              heightPx: 146,
+              align: isRtl ? AlignmentType.LEFT : AlignmentType.RIGHT,
+              badgeFillHex: crimson,
+              badgeTextHex: "FFFFFF",
+            }),
+          });
+          return isRtl
+            ? [picCell, headerTextCell]
+            : [headerTextCell, picCell];
+        })()
+      : [headerTextCell];
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: showPhoto
+          ? isRtl
+            ? [photoW, textW]
+            : [textW, photoW]
+          : [A4_WIDTH_TWIPS],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [new TableRow({ cantSplit: true, children: headerCells })],
+      })
+    );
+
+    const contactStr = [personal.phone, personal.email, personal.location]
+      .filter(Boolean)
+      .join("   ·   ");
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: [A4_WIDTH_TWIPS],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+                shading: {
+                  type: ShadingType.CLEAR,
+                  fill: crimson,
+                  color: "auto",
+                },
+                margins: { top: 180, bottom: 180, left: 560, right: 560 },
+                borders: NO_CELL_BORDERS,
+                children: [
+                  ...(summary.trim()
+                    ? [
+                        new Paragraph({
+                          bidirectional: isRtl || undefined,
+                          alignment: align,
+                          spacing: { before: 0, after: 80, line: 256 },
+                          children: [
+                            makeRun(summary.trim(), {
+                              size: 19,
+                              color: "FFFFFF",
+                              isRtl,
+                            }),
+                          ],
+                        }),
+                      ]
+                    : []),
+                  ...(contactStr
+                    ? [
+                        new Paragraph({
+                          bidirectional: isRtl || undefined,
+                          alignment: align,
+                          spacing: { before: 0, after: 0 },
+                          children: [
+                            makeRun(contactStr, {
+                              bold: true,
+                              size: 18,
+                              color: "FFFFFF",
+                              isRtl,
+                            }),
+                          ],
+                        }),
+                      ]
+                    : []),
+                ],
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+
+    const bodyW = A4_WIDTH_TWIPS - 1120;
+    const bodyNodes: Array<Paragraph | Table> = [];
+
+    const addCrimsonHeader = (label: string) => {
+      const tabCell = new TableCell({
+        width: { size: 3400, type: WidthType.DXA },
+        shading: { type: ShadingType.CLEAR, fill: crimson, color: "auto" },
+        margins: { top: 60, bottom: 60, left: 160, right: 160 },
+        borders: {
+          top: NO_BORDER,
+          left: NO_BORDER,
+          right: NO_BORDER,
+          bottom: { style: BorderStyle.SINGLE, size: 12, color: crimson },
+        },
+        children: [
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            keepNext: true,
+            spacing: { before: 0, after: 0 },
+            children: [
+              makeRun(label.toUpperCase(), {
+                bold: true,
+                size: 20,
+                color: "FFFFFF",
+                isRtl,
+              }),
+            ],
+          }),
+        ],
+      });
+      const lineCell = new TableCell({
+        width: { size: bodyW - 3400, type: WidthType.DXA },
+        shading: { type: ShadingType.CLEAR, fill: darkCanvas, color: "auto" },
+        borders: {
+          top: NO_BORDER,
+          left: NO_BORDER,
+          right: NO_BORDER,
+          bottom: { style: BorderStyle.SINGLE, size: 12, color: crimson },
+        },
+        children: [new Paragraph({ children: [] })],
+      });
+      bodyNodes.push(
+        new Paragraph({ spacing: { before: 140, after: 0 }, children: [] }),
+        new Table({
+          width: { size: bodyW, type: WidthType.DXA },
+          columnWidths: isRtl
+            ? [bodyW - 3400, 3400]
+            : [3400, bodyW - 3400],
+          layout: TableLayoutType.FIXED,
+          borders: NO_TABLE_BORDERS,
+          rows: [
+            new TableRow({
+              cantSplit: true,
+              children: isRtl ? [lineCell, tabCell] : [tabCell, lineCell],
+            }),
+          ],
+        })
+      );
+    };
+
+    if (validExp.length > 0) {
+      addCrimsonHeader("Work Experience");
+      for (const exp of validExp) {
+        const range = [exp.startDate, exp.current ? "Present" : exp.endDate]
+          .filter(Boolean)
+          .join(" – ");
+        bodyNodes.push(
+          new Table({
+            width: { size: bodyW, type: WidthType.DXA },
+            columnWidths: [2600, bodyW - 2600],
+            layout: TableLayoutType.FIXED,
+            borders: NO_TABLE_BORDERS,
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 2600, type: WidthType.DXA },
+                    shading: {
+                      type: ShadingType.CLEAR,
+                      fill: darkCanvas,
+                      color: "auto",
+                    },
+                    margins: { top: 90, bottom: 40, left: 0, right: 120 },
+                    borders: NO_CELL_BORDERS,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 0, after: 15 },
+                        children: [
+                          makeRun(exp.role.toUpperCase(), {
+                            bold: true,
+                            size: 18,
+                            color: "FFFFFF",
+                            isRtl,
+                          }),
+                        ],
+                      }),
+                      new Paragraph({
+                        spacing: { before: 0, after: 0 },
+                        children: [
+                          makeRun(range, {
+                            size: 17,
+                            color: "CBD5E1",
+                            isRtl,
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                  new TableCell({
+                    width: { size: bodyW - 2600, type: WidthType.DXA },
+                    shading: {
+                      type: ShadingType.CLEAR,
+                      fill: darkCanvas,
+                      color: "auto",
+                    },
+                    margins: { top: 90, bottom: 40, left: 80, right: 0 },
+                    borders: NO_CELL_BORDERS,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 0, after: 25 },
+                        children: [
+                          makeRun(
+                            [exp.company, exp.location]
+                              .filter(Boolean)
+                              .join(" · ")
+                              .toUpperCase(),
+                            { bold: true, size: 19, color: "FFFFFF", isRtl }
+                          ),
+                        ],
+                      }),
+                      ...exp.bullets
+                        .filter((b) => b.trim())
+                        .map(
+                          (b) =>
+                            new Paragraph({
+                              bullet: { level: 0 },
+                              spacing: { before: 8, after: 20 },
+                              children: [
+                                makeRun(b.trim(), {
+                                  size: 18,
+                                  color: "E2E8F0",
+                                  isRtl,
+                                }),
+                              ],
+                            })
+                        ),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          })
+        );
+      }
+    }
+
+    if (validEdu.length > 0) {
+      addCrimsonHeader("Education");
+      for (const edu of validEdu) {
+        bodyNodes.push(
+          new Table({
+            width: { size: bodyW, type: WidthType.DXA },
+            columnWidths: [2600, bodyW - 2600],
+            layout: TableLayoutType.FIXED,
+            borders: NO_TABLE_BORDERS,
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 2600, type: WidthType.DXA },
+                    shading: {
+                      type: ShadingType.CLEAR,
+                      fill: darkCanvas,
+                      color: "auto",
+                    },
+                    margins: { top: 80, bottom: 30, left: 0, right: 120 },
+                    borders: NO_CELL_BORDERS,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 0, after: 10 },
+                        children: [
+                          makeRun(edu.institution.toUpperCase(), {
+                            bold: true,
+                            size: 18,
+                            color: "FFFFFF",
+                            isRtl,
+                          }),
+                        ],
+                      }),
+                      new Paragraph({
+                        spacing: { before: 0, after: 0 },
+                        children: [
+                          makeRun(edu.year, {
+                            size: 17,
+                            color: "CBD5E1",
+                            isRtl,
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                  new TableCell({
+                    width: { size: bodyW - 2600, type: WidthType.DXA },
+                    shading: {
+                      type: ShadingType.CLEAR,
+                      fill: darkCanvas,
+                      color: "auto",
+                    },
+                    margins: { top: 80, bottom: 30, left: 80, right: 0 },
+                    borders: NO_CELL_BORDERS,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 0, after: 15 },
+                        children: [
+                          makeRun(edu.degree.toUpperCase(), {
+                            bold: true,
+                            size: 19,
+                            color: "FFFFFF",
+                            isRtl,
+                          }),
+                        ],
+                      }),
+                      ...(edu.details
+                        ? [
+                            new Paragraph({
+                              spacing: { before: 0, after: 0 },
+                              children: [
+                                makeRun(edu.details, {
+                                  size: 18,
+                                  color: "CBD5E1",
+                                  isRtl,
+                                }),
+                              ],
+                            }),
+                          ]
+                        : []),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          })
+        );
+      }
+    }
+
+    if (skills.length > 0) {
+      addCrimsonHeader("Key Skills");
+      bodyNodes.push(
+        new Paragraph({
+          spacing: { before: 70, after: 40 },
+          children: [
+            makeRun(skills.join("  ·  "), {
+              size: 19,
+              color: "F8FAFC",
+              isRtl,
+            }),
+          ],
+        })
+      );
+    }
+
+    if (validRefs.length > 0) {
+      addCrimsonHeader("Reference");
+      for (const ref of validRefs) {
+        bodyNodes.push(
+          new Paragraph({
+            spacing: { before: 70, after: 30 },
+            children: [
+              makeRun(
+                `${ref.name.toUpperCase()}${ref.title ? `, ${ref.title}` : ""}${ref.contact ? ` · ${ref.contact}` : ""}`,
+                { size: 18, color: "E2E8F0", isRtl }
+              ),
+            ],
+          })
+        );
+      }
+    }
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: [A4_WIDTH_TWIPS],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+                shading: {
+                  type: ShadingType.CLEAR,
+                  fill: darkCanvas,
+                  color: "auto",
+                },
+                margins: { top: 120, bottom: 360, left: 560, right: 560 },
+                borders: NO_CELL_BORDERS,
+                children: bodyNodes,
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+  }
+
+  // =========================================================================
+  // 5E. COBALT WAVE — White Canvas + Cobalt Corner Waves + Soft Blue Card & Pills
+  // =========================================================================
+  else if (template === "cobalt-wave") {
+    const cobalt = isOriginal ? "1D4ED8" : paletteHex;
+    const cardBg = isOriginal
+      ? "DBEAFE"
+      : stripHash(ACCENT_COLORS[options.accent].softBg);
+    const wordImg =
+      showPhoto && personal.photoUrl
+        ? await loadImageForWord(personal.photoUrl, "circle-white", "FFFFFF")
+        : null;
+
+    const topWavePng = await drawCanvasBannerPng(900, 72, (ctx, w, h) => {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = `#${cobalt}`;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(310, 0);
+      ctx.bezierCurveTo(260, 40, 180, 68, 0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(w, 0);
+      ctx.lineTo(w - 190, 0);
+      ctx.bezierCurveTo(w - 140, 35, w - 70, 60, w, h);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    if (topWavePng) {
+      children.push(
+        new Paragraph({
+          spacing: { before: 0, after: 40 },
+          children: [
+            new ImageRun({
+              type: "png",
+              data: topWavePng,
+              transformation: { width: 794, height: 64 },
+            }),
+          ],
+        })
+      );
+    }
+
+    const headW = A4_WIDTH_TWIPS - 1120;
+    const avatarW = showPhoto ? 2400 : 0;
+    const cardW = headW - avatarW;
+    const contactLines = [
+      personal.phone ? `Phone: ${personal.phone}` : "",
+      personal.email ? `Email: ${personal.email}` : "",
+      personal.location ? `Address: ${personal.location}` : "",
+    ].filter(Boolean);
+
+    const headCells: TableCell[] = [];
+    if (showPhoto) {
+      headCells.push(
+        new TableCell({
+          width: { size: avatarW, type: WidthType.DXA },
+          verticalAlign: VerticalAlignTable.CENTER,
+          margins: { top: 40, bottom: 40, left: 0, right: 180 },
+          borders: NO_CELL_BORDERS,
+          children: makePhotoOrAvatarBlock(wordImg, personal.fullName, {
+            widthPx: 126,
+            heightPx: 126,
+            align: AlignmentType.CENTER,
+            badgeFillHex: cobalt,
+            badgeTextHex: "FFFFFF",
+          }),
+        })
+      );
+    }
+    headCells.push(
+      new TableCell({
+        width: { size: cardW, type: WidthType.DXA },
+        verticalAlign: VerticalAlignTable.CENTER,
+        shading: { type: ShadingType.CLEAR, fill: cardBg, color: "auto" },
+        margins: { top: 200, bottom: 200, left: 260, right: 260 },
+        borders: {
+          top: { style: BorderStyle.SINGLE, size: 6, color: cobalt },
+          bottom: { style: BorderStyle.SINGLE, size: 6, color: cobalt },
+          left: { style: BorderStyle.SINGLE, size: 6, color: cobalt },
+          right: { style: BorderStyle.SINGLE, size: 6, color: cobalt },
+        },
+        children: [
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 0, after: 20 },
+            children: [
+              makeRun((personal.fullName || "Your Full Name").toUpperCase(), {
+                bold: true,
+                size: 42,
+                color: cobalt,
+                isRtl,
+              }),
+            ],
+          }),
+          new Paragraph({
+            bidirectional: isRtl || undefined,
+            alignment: align,
+            spacing: { before: 0, after: 80 },
+            children: [
+              makeRun(personal.jobTitle || "Target Professional Title", {
+                bold: true,
+                size: 21,
+                color: "1E293B",
+                isRtl,
+              }),
+            ],
+          }),
+          ...contactLines.map(
+            (line) =>
+              new Paragraph({
+                bidirectional: isRtl || undefined,
+                alignment: align,
+                spacing: { before: 10, after: 20 },
+                children: [
+                  makeRun(line, { size: 18, color: "1E293B", isRtl }),
+                ],
+              })
+          ),
+        ],
+      })
+    );
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: [560, ...(showPhoto ? [avatarW, cardW] : [cardW]), 560],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: 560, type: WidthType.DXA },
+                borders: NO_CELL_BORDERS,
+                children: [new Paragraph({ children: [] })],
+              }),
+              ...headCells,
+              new TableCell({
+                width: { size: 560, type: WidthType.DXA },
+                borders: NO_CELL_BORDERS,
+                children: [new Paragraph({ children: [] })],
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+
+    const leftW = 3600;
+    const rightW = headW - leftW;
+    const leftNodes: Array<Paragraph | Table> = [];
+    const rightNodes: Array<Paragraph | Table> = [];
+
+    const addCobaltPill = (
+      arr: Array<Paragraph | Table>,
+      label: string,
+      w: number
+    ) => {
+      arr.push(
+        new Paragraph({ spacing: { before: 140, after: 0 }, children: [] }),
+        makeRibbonBanner(label, w, cobalt, "FFFFFF", null, isRtl),
+        new Paragraph({ spacing: { before: 0, after: 40 }, children: [] })
+      );
+    };
+
+    if (skills.length > 0) {
+      addCobaltPill(leftNodes, "Personal Skills", leftW - 180);
+      for (const s of skills) {
+        leftNodes.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { before: 10, after: 22 },
+            children: [makeRun(s, { size: 18, color: "1E293B", isRtl })],
+          })
+        );
+      }
+    }
+    if (validHobbies.length > 0) {
+      addCobaltPill(leftNodes, "HOBBIES", leftW - 180);
+      for (const h of validHobbies) {
+        leftNodes.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { before: 10, after: 22 },
+            children: [makeRun(h, { size: 18, color: "1E293B", isRtl })],
+          })
+        );
+      }
+    }
+    if (languages.length > 0) {
+      addCobaltPill(leftNodes, "Languages", leftW - 180);
+      for (const l of languages) {
+        leftNodes.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { before: 10, after: 22 },
+            children: [makeRun(l, { size: 18, color: "1E293B", isRtl })],
+          })
+        );
+      }
+    }
+
+    if (summary.trim()) {
+      addCobaltPill(rightNodes, "Career Objective", rightW - 220);
+      rightNodes.push(
+        new Paragraph({
+          spacing: { before: 20, after: 60, line: 256 },
+          children: [
+            makeRun(summary.trim(), { size: 19, color: "334155", isRtl }),
+          ],
+        })
+      );
+    }
+    if (validEdu.length > 0) {
+      addCobaltPill(rightNodes, "Education", rightW - 220);
+      for (const edu of validEdu) {
+        rightNodes.push(
+          ...makeEduList(edu, rightW - 240, isRtl, {
+            title: "0F172A",
+            meta: "475569",
+          })
+        );
+      }
+    }
+    if (validExp.length > 0) {
+      addCobaltPill(rightNodes, "Experience", rightW - 220);
+      for (const exp of validExp) {
+        rightNodes.push(
+          ...makeExpList(exp, rightW - 240, isRtl, {
+            title: "0F172A",
+            meta: "475569",
+            body: "334155",
+          })
+        );
+      }
+    }
+
+    children.push(
+      new Table({
+        width: { size: A4_WIDTH_TWIPS, type: WidthType.DXA },
+        columnWidths: [560, leftW, rightW, 560],
+        layout: TableLayoutType.FIXED,
+        borders: NO_TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 560, type: WidthType.DXA },
+                borders: NO_CELL_BORDERS,
+                children: [new Paragraph({ children: [] })],
+              }),
+              new TableCell({
+                width: { size: leftW, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.TOP,
+                margins: { top: 60, bottom: 200, left: 0, right: 180 },
+                borders: NO_CELL_BORDERS,
+                children: leftNodes.length
+                  ? leftNodes
+                  : [new Paragraph({ children: [] })],
+              }),
+              new TableCell({
+                width: { size: rightW, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.TOP,
+                margins: { top: 60, bottom: 200, left: 220, right: 0 },
+                borders: NO_CELL_BORDERS,
+                children: rightNodes.length
+                  ? rightNodes
+                  : [new Paragraph({ children: [] })],
+              }),
+              new TableCell({
+                width: { size: 560, type: WidthType.DXA },
+                borders: NO_CELL_BORDERS,
+                children: [new Paragraph({ children: [] })],
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+  }
+
+  // =========================================================================
   // 6. ROYAL BIODATA (Screenshot 60)
   // =========================================================================
   else if (template === "royal-biodata") {
-    const maroon = isOriginal ? "5B0B13" : paletteHex;
+    const maroon = isOriginal
+      ? "5B0B13"
+      : options.accent === "gold"
+        ? "453211"
+        : paletteHex;
     const gold = "E8C37A";
     pageBgHex = maroon;
 

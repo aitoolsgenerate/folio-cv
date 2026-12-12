@@ -37,7 +37,7 @@ export function ATSReviewPanel({
             className="text-lg font-semibold text-slate-950 tracking-tight"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            ATS & Editorial Review
+            ATS &amp; Content Review
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Run a structured check for impact verbs, clarity, completeness, and ATS parsing readiness.
@@ -79,7 +79,7 @@ export function ATSReviewPanel({
         <div className="space-y-6 pt-2">
           <section className="space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Editorial Summary
+              Overall Summary
             </h3>
             <p className="text-sm text-slate-700 leading-relaxed">
               {analysis.overallImpression}

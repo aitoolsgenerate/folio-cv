@@ -151,14 +151,23 @@
     grid-template-columns: 80mm 1fr !important;
   }
 
+  .cv-sheet-page.cv-sheet-teal {
+    display: grid !important;
+    grid-template-columns: 76mm 1fr !important;
+  }
+
   .cv-sheet-page.cv-sheet-navy {
     display: grid !important;
     grid-template-columns: 72mm 1fr !important;
   }
 
+  .cv-sheet-page.cv-sheet-simple,
   .cv-sheet-page.cv-sheet-obsidian,
   .cv-sheet-page.cv-sheet-azure,
   .cv-sheet-page.cv-sheet-monochrome,
+  .cv-sheet-page.cv-sheet-plum,
+  .cv-sheet-page.cv-sheet-crimson,
+  .cv-sheet-page.cv-sheet-cobalt,
   .cv-sheet-page.cv-sheet-royal,
   .cv-sheet-page.cv-sheet-gold-slate,
   .cv-sheet-page.cv-sheet-cover-letter {
