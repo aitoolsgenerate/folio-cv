@@ -205,10 +205,13 @@ const VALID_TEMPLATES: TemplateId[] = [
   "cobalt-wave",
   "royal-biodata",
   "gold-slate-biodata",
+  "indigo-swiss",
+  "slate-timeline",
 ];
 
 const VALID_ACCENTS: AccentColorId[] = [
   "original",
+  "white",
   "navy",
   "forest",
   "teal",

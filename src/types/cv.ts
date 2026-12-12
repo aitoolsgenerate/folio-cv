@@ -10,10 +10,13 @@ export type TemplateId =
   | "teal-ribbon"
   | "plum-banner"
   | "crimson-dark"
-  | "cobalt-wave";
+  | "cobalt-wave"
+  | "indigo-swiss"
+  | "slate-timeline";
 
 export type AccentColorId =
   | "original"
+  | "white"
   | "navy"
   | "forest"
   | "teal"

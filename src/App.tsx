@@ -74,6 +74,8 @@ const VALID_NEW_TEMPLATES: TemplateId[] = [
   "cobalt-wave",
   "royal-biodata",
   "gold-slate-biodata",
+  "indigo-swiss",
+  "slate-timeline",
 ];
 
 function migrateLegacyTemplate(raw?: string): TemplateId {
@@ -551,7 +553,11 @@ export default function App() {
                       onClick={() => setPrefs((p) => ({ ...p, accent: colorId }))}
                       title={swatch.label}
                       aria-label={swatch.label}
-                      className={`w-4 h-4 rounded-full border border-black/15 transition-transform ${
+                      className={`w-4 h-4 rounded-full border transition-transform ${
+                        colorId === "white"
+                          ? "border-slate-400"
+                          : "border-black/15"
+                      } ${
                         active
                           ? "ring-2 ring-offset-2 ring-slate-900 scale-110"
                           : "hover:scale-110"
@@ -604,22 +610,6 @@ export default function App() {
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-
-              <button
-                type="button"
-                onClick={handleExportWord}
-                disabled={isExportingWord}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap"
-              >
-                {isExportingWord ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-blue-300" />
-                )}
-                Download Word
-              </button>
             </div>
           </div>
 
@@ -644,9 +634,11 @@ export default function App() {
                     className="absolute top-0 start-0 w-44 h-44 pointer-events-none"
                     style={{
                       backgroundColor:
-                        prefs.accent === "original"
-                          ? "#0B2256"
-                          : ACCENT_COLORS[prefs.accent].hex,
+                        prefs.accent === "white"
+                          ? "#E2E8F0"
+                          : prefs.accent === "original"
+                            ? "#0B2256"
+                            : ACCENT_COLORS[prefs.accent].hex,
                       clipPath:
                         prefs.direction === "rtl"
                           ? "polygon(0 0, 100% 0, 100% 100%)"
@@ -657,9 +649,11 @@ export default function App() {
                     className="absolute bottom-0 end-0 w-44 h-44 pointer-events-none"
                     style={{
                       backgroundColor:
-                        prefs.accent === "original"
-                          ? "#0B2256"
-                          : ACCENT_COLORS[prefs.accent].hex,
+                        prefs.accent === "white"
+                          ? "#E2E8F0"
+                          : prefs.accent === "original"
+                            ? "#0B2256"
+                            : ACCENT_COLORS[prefs.accent].hex,
                       clipPath:
                         prefs.direction === "rtl"
                           ? "polygon(0 0, 100% 100%, 0 100%)"
@@ -683,13 +677,17 @@ export default function App() {
                         style={{
                           fontFamily: "var(--font-serif-editorial)",
                           color:
-                            prefs.accent === "original"
-                              ? "#0B2256"
-                              : ACCENT_COLORS[prefs.accent].hex,
+                            prefs.accent === "white"
+                              ? "#0F172A"
+                              : prefs.accent === "original"
+                                ? "#0B2256"
+                                : ACCENT_COLORS[prefs.accent].hex,
                           borderColor:
-                            prefs.accent === "original"
-                              ? "#0B2256"
-                              : ACCENT_COLORS[prefs.accent].hex,
+                            prefs.accent === "white"
+                              ? "#CBD5E1"
+                              : prefs.accent === "original"
+                                ? "#0B2256"
+                                : ACCENT_COLORS[prefs.accent].hex,
                         }}
                       >
                         {cv.personal.fullName || "Your Full Name"}
@@ -698,9 +696,11 @@ export default function App() {
                         className="text-xs font-bold mt-2 tracking-wide"
                         style={{
                           color:
-                            prefs.accent === "original"
-                              ? "#0B2256"
-                              : ACCENT_COLORS[prefs.accent].hex,
+                            prefs.accent === "white"
+                              ? "#334155"
+                              : prefs.accent === "original"
+                                ? "#0B2256"
+                                : ACCENT_COLORS[prefs.accent].hex,
                         }}
                       >
                         {cv.personal.jobTitle || "Candidate"}

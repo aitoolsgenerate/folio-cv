@@ -53,6 +53,12 @@ export const ACCENT_COLORS: Record<
     softBg: "#EFF6FF",
     border: "#BFDBFE",
   },
+  white: {
+    label: "Pure White",
+    hex: "#FFFFFF",
+    softBg: "#F8FAFC",
+    border: "#CBD5E1",
+  },
   navy: {
     label: "Royal Navy",
     hex: "#0B2256",
@@ -180,6 +186,18 @@ export const TEMPLATE_OPTIONS: Array<{
     label: "Cobalt Wave",
     subtitle: "Blue Waves & Rounded Cards",
     swatches: ["#1D4ED8", "#DBEAFE"],
+  },
+  {
+    id: "indigo-swiss",
+    label: "Swiss Editorial",
+    subtitle: "Clean Architectural Timeline",
+    swatches: ["#312E81", "#F8FAFC"],
+  },
+  {
+    id: "slate-timeline",
+    label: "Modern Timeline",
+    subtitle: "Split Header & Accent Bars",
+    swatches: ["#0F172A", "#0284C7"],
   },
   {
     id: "royal-biodata",
