@@ -193,20 +193,23 @@ function asStringArray(val: unknown): string[] {
 }
 
 const VALID_TEMPLATES: TemplateId[] = [
-  "executive",
-  "classic",
-  "swiss",
-  "sidebar",
-  "academic",
-  "creative",
+  "emerald-split",
+  "navy-executive",
+  "obsidian-ember",
+  "azure-corporate",
+  "monochrome-blob",
+  "royal-biodata",
+  "gold-slate-biodata",
 ];
 
 const VALID_ACCENTS: AccentColorId[] = [
-  "charcoal",
+  "original",
   "navy",
-  "cobalt",
   "forest",
+  "ember",
+  "cobalt",
   "burgundy",
+  "charcoal",
 ];
 
 export function parseAndValidateImportedCV(rawText: string): {

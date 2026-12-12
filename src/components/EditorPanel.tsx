@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  Download,
   ImagePlus,
   Loader2,
   Plus,
@@ -14,16 +15,18 @@ import {
 } from "lucide-react";
 import type {
   AwardItem,
+  BiodataInfo,
   CVData,
   CertificationItem,
   EducationItem,
   ExperienceItem,
   ProjectItem,
+  ReferenceItem,
   RolePresetId,
   SocialLinkItem,
   TemplateId,
 } from "../types/cv";
-import { EMPTY_CV, ROLE_PRESETS } from "../data/sampleCV";
+import { EMPTY_BIODATA, EMPTY_CV, ROLE_PRESETS } from "../data/sampleCV";
 import {
   enhanceExperienceBullets,
   generateFullCV,
@@ -46,7 +49,9 @@ type SectionKey =
   | "skills"
   | "certifications"
   | "projects"
-  | "awards";
+  | "awards"
+  | "references"
+  | "biodata";
 
 export function EditorPanel({
   cv,
@@ -63,6 +68,8 @@ export function EditorPanel({
     certifications: false,
     projects: false,
     awards: false,
+    references: false,
+    biodata: false,
   });
 
   const [showAiBuilder, setShowAiBuilder] = useState(false);
@@ -78,6 +85,7 @@ export function EditorPanel({
 
   const [newSkill, setNewSkill] = useState("");
   const [newLanguage, setNewLanguage] = useState("");
+  const [newHobby, setNewHobby] = useState("");
   const [selectedPreset, setSelectedPreset] = useState<string>("");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -96,21 +104,74 @@ export function EditorPanel({
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      onError("Please choose an image smaller than 2 MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      onError("Please choose an image smaller than 10 MB.");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        updatePersonal({ photoUrl: reader.result, showPhoto: true });
-      }
+      const rawDataUrl = reader.result;
+      if (typeof rawDataUrl !== "string") return;
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 560;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const targetW = Math.max(1, Math.round(img.width * scale));
+          const targetH = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            const isPng = file.type === "image/png";
+            const compressed = isPng
+              ? canvas.toDataURL("image/png")
+              : canvas.toDataURL("image/jpeg", 0.88);
+            updatePersonal({ photoUrl: compressed, showPhoto: true });
+            return;
+          }
+        } catch {
+          // Fallback to raw data URL below
+        }
+        updatePersonal({ photoUrl: rawDataUrl, showPhoto: true });
+      };
+      img.onerror = () => {
+        updatePersonal({ photoUrl: rawDataUrl, showPhoto: true });
+      };
+      img.src = rawDataUrl;
     };
     reader.onerror = () => {
       onError("Could not read the selected image file.");
     };
     reader.readAsDataURL(file);
     e.target.value = "";
+  };
+
+  const handleSavePhoto = async () => {
+    if (!cv.personal.photoUrl) return;
+    try {
+      const slug = (cv.personal.fullName || "profile")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const res = await fetch(cv.personal.photoUrl);
+      const blob = await res.blob();
+      const ext = blob.type.includes("png") ? "png" : "jpg";
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${slug || "profile"}-photo.${ext}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      onError("Could not save the profile photo file.");
+    }
   };
 
   const handlePresetChange = (presetId: string) => {
@@ -410,6 +471,49 @@ export function EditorPanel({
     setNewLanguage("");
   };
 
+  const handleAddHobby = () => {
+    const trimmed = newHobby.trim();
+    if (!trimmed) return;
+    const currentHobbies = cv.hobbies ?? [];
+    if (!currentHobbies.includes(trimmed)) {
+      onChange({ ...cv, hobbies: [...currentHobbies, trimmed] });
+    }
+    setNewHobby("");
+  };
+
+  const addReference = () => {
+    const next: ReferenceItem = {
+      id: `ref-${Date.now()}`,
+      name: "",
+      title: "",
+      contact: "",
+    };
+    onChange({ ...cv, references: [...(cv.references ?? []), next] });
+  };
+
+  const updateReference = (id: string, patch: Partial<ReferenceItem>) => {
+    onChange({
+      ...cv,
+      references: (cv.references ?? []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
+  const removeReference = (id: string) => {
+    onChange({
+      ...cv,
+      references: (cv.references ?? []).filter((item) => item.id !== id),
+    });
+  };
+
+  const updateBiodata = (patch: Partial<BiodataInfo>) => {
+    onChange({
+      ...cv,
+      biodata: { ...(cv.biodata ?? EMPTY_BIODATA), ...patch },
+    });
+  };
+
   const inputClass =
     "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition-colors";
   const labelClass = "block text-xs font-medium text-slate-600 mb-1";
@@ -593,11 +697,11 @@ export function EditorPanel({
                     Profile Photo
                   </p>
                   <p className="text-[11px] text-slate-500 truncate">
-                    Optional portrait included in PDF & preview
+                    Auto-saved in CV, PDF &amp; MS Word
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -614,6 +718,15 @@ export function EditorPanel({
                 </button>
                 {cv.personal.photoUrl && (
                   <>
+                    <button
+                      type="button"
+                      onClick={handleSavePhoto}
+                      title="Save profile picture to your device"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                    >
+                      <Download className="w-3 h-3" />
+                      Save Pic
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -1167,7 +1280,7 @@ export function EditorPanel({
           className="w-full py-4 flex items-center justify-between text-left"
         >
           <span className="text-sm font-semibold text-slate-900">
-            05. Skills & Languages ({cv.skills.length})
+            05. Skills, Languages &amp; Hobbies ({cv.skills.length})
           </span>
           {openSections.skills ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
@@ -1317,6 +1430,56 @@ export function EditorPanel({
                       }
                       className="text-slate-400 hover:text-red-600"
                       aria-label={`Remove ${lang}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-100 space-y-2.5">
+              <label className="text-xs font-semibold text-slate-700 block">
+                Hobbies &amp; Interests
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newHobby}
+                  onChange={(e) => setNewHobby(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddHobby();
+                    }
+                  }}
+                  placeholder="e.g., Reading Books, Photography, Cricket"
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddHobby}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
+                  Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(cv.hobbies ?? []).map((hobby) => (
+                  <span
+                    key={hobby}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200/80"
+                  >
+                    {hobby}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...cv,
+                          hobbies: (cv.hobbies ?? []).filter((h) => h !== hobby),
+                        })
+                      }
+                      className="text-slate-400 hover:text-red-600"
+                      aria-label={`Remove ${hobby}`}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1557,14 +1720,14 @@ export function EditorPanel({
       </section>
 
       {/* 08. Awards & Honors */}
-      <section>
+      <section className="border-b border-slate-200">
         <button
           type="button"
           onClick={() => toggleSection("awards")}
           className="w-full py-4 flex items-center justify-between text-left"
         >
           <span className="text-sm font-semibold text-slate-900">
-            08. Awards & Honors ({(cv.awards ?? []).length})
+            08. Awards &amp; Honors ({(cv.awards ?? []).length})
           </span>
           {openSections.awards ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
@@ -1659,6 +1822,281 @@ export function EditorPanel({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* 09. References */}
+      <section className="border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => toggleSection("references")}
+          className="w-full py-4 flex items-center justify-between text-left"
+        >
+          <span className="text-sm font-semibold text-slate-900">
+            09. References ({(cv.references ?? []).length})
+          </span>
+          {openSections.references ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {openSections.references && (
+          <div className="pb-6 space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={addReference}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Reference
+              </button>
+            </div>
+
+            {(cv.references ?? []).length === 0 && (
+              <p className="text-xs text-slate-500 py-2">
+                Add professional or academic references (shown in Executive &amp; Corporate templates).
+              </p>
+            )}
+
+            {(cv.references ?? []).map((ref) => (
+              <div
+                key={ref.id}
+                className="p-4 rounded-xl bg-white border border-slate-200 space-y-3"
+              >
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => removeReference(ref.id)}
+                    className="text-xs text-slate-400 hover:text-red-600 inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelClass}>Reference Name</label>
+                    <input
+                      type="text"
+                      value={ref.name}
+                      onChange={(e) =>
+                        updateReference(ref.id, { name: e.target.value })
+                      }
+                      placeholder="Alex Robert"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Title &amp; Company</label>
+                    <input
+                      type="text"
+                      value={ref.title}
+                      onChange={(e) =>
+                        updateReference(ref.id, { title: e.target.value })
+                      }
+                      placeholder="Engineering Manager, Tech Co."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Contact Phone / Email</label>
+                    <input
+                      type="text"
+                      value={ref.contact}
+                      onChange={(e) =>
+                        updateReference(ref.id, { contact: e.target.value })
+                      }
+                      placeholder="+92 300 1234567 · email@company.com"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 10. Biodata & Family Details */}
+      <section>
+        <button
+          type="button"
+          onClick={() => toggleSection("biodata")}
+          className="w-full py-4 flex items-center justify-between text-left"
+        >
+          <span className="text-sm font-semibold text-slate-900">
+            10. Biodata &amp; Family Details
+          </span>
+          {openSections.biodata ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {openSections.biodata && (
+          <div className="pb-6 space-y-4">
+            <p className="text-xs text-slate-500">
+              Used in Royal Biodata and Gold &amp; Slate Biodata templates.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className={labelClass}>Date of Birth</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.dob ?? ""}
+                  onChange={(e) => updateBiodata({ dob: e.target.value })}
+                  placeholder="15-01-1996"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Gender</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.gender ?? ""}
+                  onChange={(e) => updateBiodata({ gender: e.target.value })}
+                  placeholder="Male / Female"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Marital Status</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.maritalStatus ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ maritalStatus: e.target.value })
+                  }
+                  placeholder="Single"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Religion</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.religion ?? ""}
+                  onChange={(e) => updateBiodata({ religion: e.target.value })}
+                  placeholder="Islam / ..."
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Caste / Community</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.caste ?? ""}
+                  onChange={(e) => updateBiodata({ caste: e.target.value })}
+                  placeholder="Optional"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Height</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.height ?? ""}
+                  onChange={(e) => updateBiodata({ height: e.target.value })}
+                  placeholder="5 ft 10 in"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Complexion</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.complexion ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ complexion: e.target.value })
+                  }
+                  placeholder="Fair"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Blood Group</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.bloodGroup ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ bloodGroup: e.target.value })
+                  }
+                  placeholder="O+"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Father&apos;s Name</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.fatherName ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ fatherName: e.target.value })
+                  }
+                  placeholder="Father's full name"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Father&apos;s Occupation</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.fatherJob ?? ""}
+                  onChange={(e) => updateBiodata({ fatherJob: e.target.value })}
+                  placeholder="Engineer / Business"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Mother&apos;s Name</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.motherName ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ motherName: e.target.value })
+                  }
+                  placeholder="Mother's full name"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Mother&apos;s Occupation</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.motherJob ?? ""}
+                  onChange={(e) => updateBiodata({ motherJob: e.target.value })}
+                  placeholder="Teacher / Homemaker"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Siblings</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.siblings ?? ""}
+                  onChange={(e) => updateBiodata({ siblings: e.target.value })}
+                  placeholder="2 Brothers, 1 Sister"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Yearly Income (optional)</label>
+                <input
+                  type="text"
+                  value={cv.biodata?.annualIncome ?? ""}
+                  onChange={(e) =>
+                    updateBiodata({ annualIncome: e.target.value })
+                  }
+                  placeholder="$75,000"
+                  className={inputClass}
+                />
+              </div>
+            </div>
           </div>
         )}
       </section>

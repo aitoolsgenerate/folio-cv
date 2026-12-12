@@ -1,17 +1,20 @@
 export type TemplateId =
-  | "executive"
-  | "classic"
-  | "swiss"
-  | "sidebar"
-  | "academic"
-  | "creative";
+  | "emerald-split"
+  | "navy-executive"
+  | "obsidian-ember"
+  | "azure-corporate"
+  | "monochrome-blob"
+  | "royal-biodata"
+  | "gold-slate-biodata";
 
 export type AccentColorId =
+  | "original"
   | "charcoal"
   | "navy"
   | "cobalt"
   | "forest"
-  | "burgundy";
+  | "burgundy"
+  | "ember";
 
 export type StudioTab = "editor" | "tailor" | "review" | "cover-letter";
 
@@ -24,12 +27,37 @@ export type RolePresetId =
   | "teacher"
   | "it"
   | "business"
-  | "creative";
+  | "creative"
+  | "biodata";
 
 export interface SocialLinkItem {
   id: string;
   platform: string;
   url: string;
+}
+
+export interface ReferenceItem {
+  id: string;
+  name: string;
+  title: string;
+  contact: string;
+}
+
+export interface BiodataInfo {
+  dob: string;
+  gender: string;
+  maritalStatus: string;
+  religion: string;
+  caste: string;
+  height: string;
+  complexion: string;
+  bloodGroup: string;
+  fatherName: string;
+  fatherJob: string;
+  motherName: string;
+  motherJob: string;
+  siblings: string;
+  annualIncome: string;
 }
 
 export interface PersonalInfo {
@@ -96,6 +124,9 @@ export interface CVData {
   education: EducationItem[];
   skills: string[];
   languages: string[];
+  hobbies?: string[];
+  references?: ReferenceItem[];
+  biodata?: BiodataInfo;
   certifications: CertificationItem[];
   projects: ProjectItem[];
   awards: AwardItem[];

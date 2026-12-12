@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   FileDown,
+  FileText,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
   X,
   ZoomIn,
   ZoomOut,
@@ -15,10 +21,15 @@ import type {
 } from "./types/cv";
 import {
   ACCENT_COLORS,
+  EMPTY_BIODATA,
   SAMPLE_CV,
   TEMPLATE_OPTIONS,
 } from "./data/sampleCV";
 import { buildSafeFilename } from "./lib/cvJson";
+import {
+  downloadCoverLetterAsWord,
+  downloadCVAsWord,
+} from "./lib/cvWord";
 import { CVPreviewSheet } from "./components/CVPreviewSheet";
 import { EditorPanel } from "./components/EditorPanel";
 import { JobTailorPanel } from "./components/JobTailorPanel";
@@ -37,11 +48,42 @@ function normalizeStoredCV(raw: Partial<CVData> | null): CVData {
     education: Array.isArray(raw.education) ? raw.education : [],
     skills: Array.isArray(raw.skills) ? raw.skills : [],
     languages: Array.isArray(raw.languages) ? raw.languages : [],
+    hobbies: Array.isArray(raw.hobbies) ? raw.hobbies : SAMPLE_CV.hobbies ?? [],
+    references: Array.isArray(raw.references) ? raw.references : [],
+    biodata:
+      raw.biodata && typeof raw.biodata === "object"
+        ? { ...EMPTY_BIODATA, ...raw.biodata }
+        : { ...EMPTY_BIODATA },
     certifications: Array.isArray(raw.certifications) ? raw.certifications : [],
     projects: Array.isArray(raw.projects) ? raw.projects : [],
     awards: Array.isArray(raw.awards) ? raw.awards : [],
     socialLinks: Array.isArray(raw.socialLinks) ? raw.socialLinks : [],
   };
+}
+
+const VALID_NEW_TEMPLATES: TemplateId[] = [
+  "emerald-split",
+  "navy-executive",
+  "obsidian-ember",
+  "azure-corporate",
+  "monochrome-blob",
+  "royal-biodata",
+  "gold-slate-biodata",
+];
+
+function migrateLegacyTemplate(raw?: string): TemplateId {
+  if (raw && VALID_NEW_TEMPLATES.includes(raw as TemplateId)) {
+    return raw as TemplateId;
+  }
+  const map: Record<string, TemplateId> = {
+    sidebar: "emerald-split",
+    executive: "navy-executive",
+    creative: "obsidian-ember",
+    swiss: "azure-corporate",
+    academic: "monochrome-blob",
+    classic: "royal-biodata",
+  };
+  return (raw && map[raw]) || "emerald-split";
 }
 
 function loadInitialCV(): CVData {
@@ -69,20 +111,24 @@ function loadInitialPrefs(): {
       localStorage.getItem("foliocv_prefs_v1");
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<{
-        template: TemplateId;
-        accent: AccentColorId;
+        template: string;
+        accent: string;
         direction: TextDirection;
       }>;
+      const validAccent =
+        parsed.accent && parsed.accent in ACCENT_COLORS
+          ? (parsed.accent as AccentColorId)
+          : "original";
       return {
-        template: parsed.template ?? "executive",
-        accent: parsed.accent ?? "navy",
-        direction: parsed.direction ?? "ltr",
+        template: migrateLegacyTemplate(parsed.template),
+        accent: validAccent,
+        direction: parsed.direction === "rtl" ? "rtl" : "ltr",
       };
     }
   } catch {
     // Ignore storage read errors
   }
-  return { template: "executive", accent: "navy", direction: "ltr" };
+  return { template: "emerald-split", accent: "original", direction: "ltr" };
 }
 
 export default function App() {
@@ -103,6 +149,8 @@ export default function App() {
   const [previewMode, setPreviewMode] = useState<"cv" | "letter">("cv");
 
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [isExportingWord, setIsExportingWord] = useState(false);
 
   useEffect(() => {
     try {
@@ -127,6 +175,14 @@ export default function App() {
       setPreviewMode("cv");
     }
   }, [activeTab, coverLetter]);
+
+  const showNotice = (msg: string) => {
+    setErrorBanner(null);
+    setNoticeBanner(msg);
+    setTimeout(() => {
+      setNoticeBanner((prev) => (prev === msg ? null : prev));
+    }, 4000);
+  };
 
   const triggerPrintWithTitle = () => {
     const previousTitle = document.title;
@@ -162,6 +218,32 @@ export default function App() {
   const handlePrintCoverLetter = () => {
     setPreviewMode("letter");
     setTimeout(() => triggerPrintWithTitle(), 60);
+  };
+
+  const handleExportWord = async () => {
+    setIsExportingWord(true);
+    try {
+      const filename =
+        previewMode === "letter" && coverLetter.trim()
+          ? await downloadCoverLetterAsWord(cv, coverLetter, {
+              accent: prefs.accent,
+              direction: prefs.direction,
+            })
+          : await downloadCVAsWord(cv, {
+              template: prefs.template,
+              accent: prefs.accent,
+              direction: prefs.direction,
+            });
+      showNotice(`Downloaded ${filename}`);
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error
+          ? err.message
+          : "Failed to export MS Word (.docx) file."
+      );
+    } finally {
+      setIsExportingWord(false);
+    }
   };
 
   const navTabs: Array<{ id: StudioTab; label: string }> = [
@@ -269,6 +351,24 @@ export default function App() {
             onClick={() => setErrorBanner(null)}
             className="p-1 text-red-500 hover:text-red-800 rounded"
             aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Dismissible Success Notice Banner */}
+      {noticeBanner && !errorBanner && (
+        <div className="no-print bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-emerald-900">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{noticeBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNoticeBanner(null)}
+            className="p-1 text-emerald-600 hover:text-emerald-900 rounded"
+            aria-label="Dismiss notice"
           >
             <X className="w-4 h-4" />
           </button>
@@ -461,6 +561,22 @@ export default function App() {
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
+              <button
+                type="button"
+                onClick={handleExportWord}
+                disabled={isExportingWord}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap"
+              >
+                {isExportingWord ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-blue-300" />
+                )}
+                Download Word
+              </button>
             </div>
           </div>
 
@@ -478,37 +594,101 @@ export default function App() {
               {previewMode === "letter" && coverLetter.trim() ? (
                 <div
                   dir={prefs.direction}
-                  className="cv-sheet-page urdu-friendly bg-white text-slate-900 w-[210mm] min-h-[297mm] px-[22mm] py-[20mm] shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 flex flex-col gap-6"
+                  className="cv-sheet-page cv-sheet-cover-letter urdu-friendly relative bg-white text-slate-900 w-[210mm] min-h-[297mm] px-[20mm] py-[18mm] shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 flex flex-col gap-6 overflow-hidden"
                 >
-                  <header
-                    className="pb-4 border-b"
-                    style={{ borderColor: ACCENT_COLORS[prefs.accent].hex }}
-                  >
-                    <h1
-                      className="text-[26px] font-bold tracking-tight text-slate-950"
-                      style={{ fontFamily: "var(--font-display)" }}
-                    >
-                      {cv.personal.fullName || "Your Full Name"}
-                    </h1>
-                    <p
-                      className="text-sm font-medium mt-1"
-                      style={{ color: ACCENT_COLORS[prefs.accent].hex }}
-                    >
-                      {cv.personal.jobTitle || "Candidate"}
-                    </p>
-                    <div className="mt-2 text-xs text-slate-600 flex flex-wrap gap-x-2.5">
-                      {[
-                        cv.personal.email,
-                        cv.personal.phone,
-                        cv.personal.location,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                  {/* Top-left & Bottom-right Diagonal Navy Corner Accents (Screenshot 58) */}
+                  <div
+                    className="absolute top-0 start-0 w-44 h-44 pointer-events-none"
+                    style={{
+                      backgroundColor:
+                        prefs.accent === "original"
+                          ? "#0B2256"
+                          : ACCENT_COLORS[prefs.accent].hex,
+                      clipPath:
+                        prefs.direction === "rtl"
+                          ? "polygon(0 0, 100% 0, 100% 100%)"
+                          : "polygon(0 0, 100% 0, 0 100%)",
+                    }}
+                  />
+                  <div
+                    className="absolute bottom-0 end-0 w-44 h-44 pointer-events-none"
+                    style={{
+                      backgroundColor:
+                        prefs.accent === "original"
+                          ? "#0B2256"
+                          : ACCENT_COLORS[prefs.accent].hex,
+                      clipPath:
+                        prefs.direction === "rtl"
+                          ? "polygon(0 0, 100% 100%, 0 100%)"
+                          : "polygon(100% 0, 100% 100%, 0 100%)",
+                    }}
+                  />
+
+                  <header className="relative z-10 flex items-center gap-7 pt-2">
+                    {cv.personal.showPhoto && cv.personal.photoUrl && (
+                      <div className="w-28 h-34 bg-white p-1 border border-slate-300 shadow-lg shrink-0">
+                        <img
+                          src={cv.personal.photoUrl}
+                          alt={cv.personal.fullName || "Candidate portrait"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="flex-1 text-center">
+                      <h1
+                        className="text-[30px] font-bold uppercase tracking-wide pb-2 border-b-2"
+                        style={{
+                          fontFamily: "var(--font-serif-editorial)",
+                          color:
+                            prefs.accent === "original"
+                              ? "#0B2256"
+                              : ACCENT_COLORS[prefs.accent].hex,
+                          borderColor:
+                            prefs.accent === "original"
+                              ? "#0B2256"
+                              : ACCENT_COLORS[prefs.accent].hex,
+                        }}
+                      >
+                        {cv.personal.fullName || "Your Full Name"}
+                      </h1>
+                      <p
+                        className="text-xs font-bold mt-2 tracking-wide"
+                        style={{
+                          color:
+                            prefs.accent === "original"
+                              ? "#0B2256"
+                              : ACCENT_COLORS[prefs.accent].hex,
+                        }}
+                      >
+                        {cv.personal.jobTitle || "Candidate"}
+                      </p>
                     </div>
                   </header>
-                  <div className="text-[13px] leading-[1.75] text-slate-800 whitespace-pre-wrap">
+
+                  <div className="relative z-10 flex-1 text-[12.5px] leading-[1.8] text-slate-800 whitespace-pre-wrap pt-2">
                     {coverLetter}
                   </div>
+
+                  <footer className="relative z-10 pt-4 space-y-1.5 text-[11px] text-slate-700">
+                    {cv.personal.phone && (
+                      <p className="flex items-center gap-2">
+                        <Phone className="w-3.5 h-3.5 text-[#0B2256]" />
+                        <span>{cv.personal.phone}</span>
+                      </p>
+                    )}
+                    {cv.personal.email && (
+                      <p className="flex items-center gap-2">
+                        <Mail className="w-3.5 h-3.5 text-[#0B2256]" />
+                        <span>{cv.personal.email}</span>
+                      </p>
+                    )}
+                    {cv.personal.location && (
+                      <p className="flex items-center gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-[#0B2256]" />
+                        <span>{cv.personal.location}</span>
+                      </p>
+                    )}
+                  </footer>
                 </div>
               ) : (
                 <CVPreviewSheet

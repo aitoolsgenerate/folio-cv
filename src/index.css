@@ -63,7 +63,7 @@
 /* Print / Export PDF Styling */
 @page {
   size: A4 portrait;
-  margin: 12mm 14mm;
+  margin: 0;
 }
 
 @media print {
@@ -77,7 +77,6 @@
     visibility: visible !important;
     opacity: 1 !important;
     background: #ffffff !important;
-    color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -106,7 +105,7 @@
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
-    background: #ffffff !important;
+    background: transparent !important;
     padding: 0 !important;
     margin: 0 !important;
   }
@@ -127,17 +126,14 @@
   .cv-sheet-page {
     visibility: visible !important;
     opacity: 1 !important;
-    width: 100% !important;
-    min-height: 0 !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
     height: auto !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     box-shadow: none !important;
     border: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    margin: 0 auto !important;
     border-radius: 0 !important;
-    background-color: #ffffff !important;
-    color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     color-adjust: exact !important;
@@ -150,16 +146,24 @@
     color-adjust: exact !important;
   }
 
-  .cv-sheet-page.cv-sheet-sidebar {
+  .cv-sheet-page.cv-sheet-emerald {
     display: grid !important;
-    grid-template-columns: 60mm 1fr !important;
-    padding: 0 !important;
+    grid-template-columns: 80mm 1fr !important;
   }
 
-  .cv-sheet-page.cv-sheet-creative {
+  .cv-sheet-page.cv-sheet-navy {
+    display: grid !important;
+    grid-template-columns: 72mm 1fr !important;
+  }
+
+  .cv-sheet-page.cv-sheet-obsidian,
+  .cv-sheet-page.cv-sheet-azure,
+  .cv-sheet-page.cv-sheet-monochrome,
+  .cv-sheet-page.cv-sheet-royal,
+  .cv-sheet-page.cv-sheet-gold-slate,
+  .cv-sheet-page.cv-sheet-cover-letter {
     display: flex !important;
     flex-direction: column !important;
-    padding: 0 !important;
   }
 
   h1,
